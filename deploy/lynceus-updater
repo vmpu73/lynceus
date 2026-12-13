@@ -1,0 +1,377 @@
+#!/opt/nsx-troubleshooter/venv/bin/python -I
+"""Lynceus privileged update applier. Runs as root from lynceus-update.service (Type=oneshot), started by the web app
+through polkit (deploy/52-lynceus-update.rules allows the service user nts to start this one unit and nothing else).
+
+Trust: everything under the app data folder is written by nts and is treated as untrusted input.
+  - request.json: only the fields id (hex), action (apply | rollback), who, sha256 are read and validated.
+  - staged.lup is copied (O_NOFOLLOW, regular file only) into the root-only spool /var/lib/lynceus-update/spool and
+    verified there again (Ed25519 signature with the public key in the root-owned /opt/nsx-troubleshooter/app, product,
+    every checksum). Pre-checks are run again. Only then is the copy unpacked (while hashing) and its deploy/upgrade.sh run.
+Progress: /var/lib/lynceus-update/status.json (0644), rewritten atomically; upgrade.sh prints '@@STEP <id> <title>' lines.
+The web app restarts during the run; it reads this file again when it is back. Log: /var/log/lynceus-update.log
+Installed to /usr/local/lib/lynceus-update/lynceus-updater by deploy/runtime-setup.sh (new OVA and every upgrade)."""
+import fcntl, hashlib, json, os, re, shutil, sqlite3, ssl, stat, subprocess, sys, time, urllib.request, gzip, zlib, tarfile, base64      # every import now: upgrade.sh swaps the venv while this runs
+
+OPT = '/opt/nsx-troubleshooter'; APP = OPT + '/app'; DATA = '/var/lib/nsx-troubleshooter'; UPD = DATA + '/update'
+ROOTD = '/var/lib/lynceus-update'; SPOOL = ROOTD + '/spool'; WORK = ROOTD + '/work'; LOG = '/var/log/lynceus-update.log'
+LIB = os.path.dirname(os.path.abspath(__file__))
+# GPU driver pack (Settings › AI Assistant, app/gpu.py): actions driver-install | driver-remove. The pack is staged as
+# <data>/update/gpu-driver.lup and verified here like an update package (signature, every checksum, kind 'driver', kernel);
+# the root-owned installer next to this applier (nvidia-driver-install.sh, from the Lynceus release, not from the pack) installs
+# the verified .deb files. Progress goes to gpu-status.json so that the Software Update page is not mixed up with it.
+# Root password of the appliance OS (Administration › Users, app/rootpw.py): action rootpw, two runs. phase start: the
+# password comes in a separate 0600 file <data>/update/rootpw.req, is kept root-only and a confirmation code is shown on the
+# VM console only (nothing is changed); phase confirm: the code typed in the web UI must match, then the kept password is set
+# (lynceus_rootpw.py next to this applier, root-owned). Unsigned input alone never sets it. Result: rootpw-status.json,
+# without the password or the code.
+STF = {'apply': 'status.json', 'rollback': 'status.json', 'driver-install': 'gpu-status.json', 'driver-remove': 'gpu-status.json', 'rootpw': 'rootpw-status.json'}
+STATUS = ['status.json']
+
+
+def trusted_app():
+    """The verifying code must be root-owned and not writable by others (nts must not be able to swap it)"""
+    for p in (OPT, APP, APP + '/updpkg.py', APP + '/verscheme.py', APP + '/update_pubkey.py', APP + '/migrations'):
+        st = os.lstat(p)
+        if st.st_uid != 0 or stat.S_IMODE(st.st_mode) & 0o022 or stat.S_ISLNK(st.st_mode): raise SystemExit('refusing: %s is not root-owned or is writable by others' % p)
+    sys.path.insert(0, APP)
+
+
+trusted_app()
+import updpkg, migrations      # noqa: E402
+
+ST = {}
+
+
+def log(m):
+    line = '%s %s' % (time.strftime('%Y-%m-%dT%H:%M:%S%z'), m)
+    print(m, flush=True)
+    try:
+        with open(LOG, 'a') as f: f.write(line + '\n')
+    except OSError: pass
+    ST.setdefault('log', []).append(line); ST['log'] = ST['log'][-600:]
+
+
+def save():
+    ST['t_upd'] = time.time()
+    t = ROOTD + '/' + STATUS[0] + '.tmp'
+    with open(t, 'w') as f: json.dump(ST, f, ensure_ascii=False)
+    os.chmod(t, 0o644); os.replace(t, ROOTD + '/' + STATUS[0])
+
+
+def step(i, title, state='running', detail=''):
+    now = time.time()
+    for s in ST['steps']:
+        if s['state'] == 'running' and s['id'] != i: s['state'] = 'failed' if i == 'rollback' else 'done'; s['t1'] = now      # an automatic rollback starts because the step before it failed
+    s = next((x for x in ST['steps'] if x['id'] == i), None)
+    if not s: s = {'id': i, 'title': title, 't0': now}; ST['steps'].append(s)
+    s['state'] = state; s['detail'] = detail or s.get('detail', '')
+    if state != 'running': s['t1'] = now
+    log('[%s] %s %s%s' % (i, title, state, (' - ' + detail) if detail else '')); save()
+
+
+def finish(state, msg):
+    now = time.time()
+    for s in ST['steps']:
+        if s['state'] == 'running': s['state'] = 'done' if state in ('done', 'rolled_back') else 'failed'; s['t1'] = now
+    ST.update(state=state, message=msg, t1=now); log('RESULT %s: %s' % (state, msg)); save()
+
+
+def read_request():
+    fd = os.open(UPD, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        rfd = os.open('request.json', os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
+        with os.fdopen(rfd) as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode): raise SystemExit('request is not a regular file')
+            r = json.loads(f.read(65536))
+        try: os.unlink('request.json', dir_fd=fd)
+        except OSError: pass
+    finally: os.close(fd)
+    if not isinstance(r, dict) or r.get('action') not in STF or not re.fullmatch(r'[0-9a-f]{14,24}', str(r.get('id', ''))): raise SystemExit('invalid request')
+    who = re.sub(r'[^A-Za-z0-9_.@-]', '', str(r.get('who', '')))[:64] or 'unknown'
+    sha = str(r.get('sha256', '')); sha = sha if re.fullmatch(r'[0-9a-f]{64}', sha) else ''
+    phase = r.get('phase') if r.get('phase') in ('start', 'confirm') else 'start'
+    code = re.sub(r'[^A-Za-z0-9-]', '', str(r.get('code', '')))[:20]
+    return {'id': r['id'], 'action': r['action'], 'who': who, 'sha256': sha, 'phase': phase, 'code': code}
+
+
+def copy_staged(dest, name='staged.lup'):
+    """Copy <data>/update/<name> without following links. Returns the SHA-256 of what was copied"""
+    fd = os.open(UPD, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        sfd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
+    finally: os.close(fd)
+    h = hashlib.sha256()
+    with os.fdopen(sfd, 'rb') as s:
+        if not stat.S_ISREG(os.fstat(s.fileno()).st_mode): raise updpkg.Refused('not_package', 'The staged package is not a regular file')
+        ofd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(ofd, 'wb') as o:
+            for b in iter(lambda: s.read(1 << 20), b''): o.write(b); h.update(b)
+    return h.hexdigest()
+
+
+def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, timeout=k.pop('timeout', 120), **k)
+
+
+def ctx_now(pkg_size):
+    def dsize(p):
+        n = 0
+        for a, _, fs in os.walk(p):
+            for f in fs:
+                try: n += os.lstat(os.path.join(a, f)).st_size
+                except OSError: pass
+        return n
+    try: ver = open(OPT + '/VERSION').read().strip()
+    except OSError: ver = '0.0.0'
+    try:
+        db = sqlite3.connect('file:%s/app.db?mode=ro' % DATA, uri=True, timeout=10)
+        try: sc = int((db.execute('select max(version) from schema_version').fetchone() or [0])[0] or 0)
+        except sqlite3.Error: sc = 0
+        db.close()
+    except sqlite3.Error: sc = 0
+    rt = {}
+    for k, p in (('llm', '/opt/lynceus-llm/VERSION'), ('llm-gpu', '/opt/lynceus-llm-gpu/VERSION'), ('voice', '/opt/lynceus-voice/VERSION'), ('libgomp', OPT + '/static/vendor/libgomp/VERSION')):
+        try: rt[k] = open(p).read().strip()
+        except OSError: pass
+    dbp = DATA + '/app.db'
+    return {'version': ver, 'schema': sc, 'requirements': open(OPT + '/requirements.txt').read() if os.path.exists(OPT + '/requirements.txt') else '',
+            'python': 'cp%d%d' % sys.version_info[:2], 'free': shutil.disk_usage(OPT).free, 'pkg_size': 0, 'db_size': os.path.getsize(dbp) if os.path.exists(dbp) else 0,
+            'app_size': dsize(OPT + '/app') + dsize(OPT + '/static'), 'venv_size': dsize(OPT + '/venv'), 'tasks': [], 'runtimes': rt,
+            'has_previous': os.path.exists(OPT + '/previous/complete')}      # verscheme: mention Roll back only when it is possible
+
+
+def run_script(argv, cwd, env_extra=None):
+    """Run upgrade.sh / rollback.sh, turn '@@STEP id title' lines into steps, keep the rest as log. Returns exit code"""
+    env = dict(os.environ, LANG='C.UTF-8', **(env_extra or {}))
+    p = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, start_new_session=True)
+    for line in p.stdout:
+        line = line.rstrip('\n')
+        m = re.match(r'^@@STEP (\S+) (.*)$', line)
+        if m: step(m.group(1), m.group(2))
+        elif line: log(line); save()
+    return p.wait()
+
+
+def postcheck():
+    """Service up, version, schema, runtimes, quick health. Each item: {id, title, state, detail}"""
+    out = []
+    def add(i, t, s, d): out.append({'id': i, 'title': t, 'state': s, 'detail': d})
+    code = 0
+    for _ in range(30):
+        try:
+            c = ssl.create_default_context(); c.check_hostname = False; c.verify_mode = ssl.CERT_NONE
+            code = urllib.request.urlopen('https://127.0.0.1/', context=c, timeout=4).status
+            if code == 200: break
+        except Exception: code = 0
+        time.sleep(1)
+    add('service', 'Lynceus service', 'pass' if code == 200 else 'fail', 'Answering on HTTPS (200)' if code == 200 else 'Not answering (check journalctl -u nsx-troubleshooter)')
+    try: v = open(OPT + '/VERSION').read().strip()
+    except OSError: v = '?'
+    add('version', 'Installed version', 'pass', v)
+    try:
+        db = sqlite3.connect('file:%s/app.db?mode=ro' % DATA, uri=True, timeout=10)
+        sc = int((db.execute('select max(version) from schema_version').fetchone() or [0])[0] or 0)
+        qc = db.execute('pragma quick_check').fetchone()[0]; db.close()
+        add('schema', 'Database', 'pass' if qc == 'ok' else 'fail', 'Schema %d, integrity %s' % (sc, qc))
+    except sqlite3.Error as e: add('schema', 'Database', 'warn', 'Could not read: %s' % e)
+    for u, nm in (('lynceus-llm.service', 'AI runtime'), ('lynceus-voice.service', 'Voice runtime')):
+        r = sh('systemctl', 'show', u, '-p', 'LoadState', '-p', 'ActiveState', timeout=10).stdout
+        d = dict(l.split('=', 1) for l in r.splitlines() if '=' in l)
+        if d.get('LoadState') != 'loaded': add(u.split('.')[0], nm, 'pass', 'Not installed on this appliance')
+        else: add(u.split('.')[0], nm, 'warn' if d.get('ActiveState') == 'failed' else 'pass', 'Installed, %s (started on demand)' % d.get('ActiveState'))
+    f = shutil.disk_usage(DATA).free
+    add('disk', 'Free disk space', 'pass' if f >= (2 << 30) else 'warn', '%.1f GB free' % (f / 2 ** 30))
+    return out
+
+
+def apply(req):
+    rid = req['id']; spool = '%s/%s.lup' % (SPOOL, rid); work = '%s/%s' % (WORK, rid)
+    try:
+        step('receive', 'Copy the package into the protected spool')
+        sha = copy_staged(spool); ST['sha256'] = sha
+        if req['sha256'] and sha != req['sha256']: raise updpkg.Refused('changed', 'The staged package changed after it was checked. Upload it again')
+        step('verify', 'Verify signature and checksums')
+        man = updpkg.verify_file(spool)
+        ST.update(to=man['version'], kind=man['kind'])
+        step('verify', 'Verify signature and checksums', 'done', 'Signed by the Lynceus release key %s · %d files verified' % (man.get('key_id'), len(man['files'])))
+        step('precheck', 'Pre-check again')
+        c = ctx_now(os.path.getsize(spool)); c['pkg_size'] = 0      # the copy already exists on disk
+        pc = updpkg.precheck(man, c)
+        fails = [x for x in pc['checks'] if x['state'] == 'fail']
+        if fails: raise updpkg.Refused('precheck', '; '.join(x['detail'] for x in fails))
+        step('extract', 'Unpack the verified package')
+        shutil.rmtree(work, ignore_errors=True); os.makedirs(work, mode=0o700)
+        updpkg.verify_file(spool, extract_to=work)
+        top = os.path.join(work, man['top'])
+        os.unlink(spool)
+        rc = run_script(['bash', 'deploy/upgrade.sh'], cwd=top, env_extra={'LU_RUN': rid})
+        if rc != 0:
+            rolled = any('Rollback completed' in l for l in ST['log'][-80:])
+            finish('rolled_back' if rolled else 'failed', ('The update failed and the previous version %s was restored automatically' % ST['from']) if rolled else 'The update failed (exit %d). See the log' % rc)
+            return
+        step('postcheck', 'Post-check')
+        ST['postcheck'] = postcheck()
+        bad = [x for x in ST['postcheck'] if x['state'] == 'fail']
+        finish('done' if not bad else 'failed', ('Updated %s → %s' % (ST['from'], man['version'])) if not bad else 'Updated, but the post-check failed: ' + '; '.join(x['detail'] for x in bad))
+    except updpkg.Refused as e:
+        cur = next((s['id'] for s in ST['steps'] if s['state'] == 'running'), 'verify')
+        step(cur, next((s['title'] for s in ST['steps'] if s['id'] == cur), cur), 'failed', str(e))
+        finish('failed', 'Refused: %s. Nothing was changed' % e)
+    finally:
+        for p in (spool,):
+            try: os.unlink(p)
+            except OSError: pass
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def rollback(req):
+    b = OPT + '/previous'
+    try: ST['to'] = open(b + '/VERSION').read().strip()
+    except OSError: ST['to'] = '?'
+    ST['kind'] = 'rollback'
+    if not os.path.exists(b + '/complete'): step('check', 'Check the kept version', 'failed', 'No complete previous version is kept'); finish('failed', 'No previous version to roll back to. Nothing was changed'); return
+    rc = run_script(['bash', LIB + '/rollback.sh'], cwd='/', env_extra={'LU_RUN': req['id']})
+    if rc != 0: finish('failed', 'The rollback failed (exit %d). See the log' % rc); return
+    step('postcheck', 'Post-check')
+    ST['postcheck'] = postcheck()
+    bad = [x for x in ST['postcheck'] if x['state'] == 'fail']
+    finish('done' if not bad else 'failed', ('Rolled back %s → %s' % (ST['from'], ST['to'])) if not bad else 'Rolled back, but the post-check failed: ' + '; '.join(x['detail'] for x in bad))
+
+
+def driver_install(req):
+    rid = req['id']; spool = '%s/%s.lup' % (SPOOL, rid); work = '%s/%s' % (WORK, rid)
+    try:
+        step('receive', 'Copy the GPU driver pack into the protected spool')
+        sha = copy_staged(spool, 'gpu-driver.lup'); ST['sha256'] = sha
+        if req['sha256'] and sha != req['sha256']: raise updpkg.Refused('changed', 'The staged driver pack changed after it was checked. Upload it again')
+        step('verify', 'Verify signature and checksums')
+        man = updpkg.verify_file(spool)
+        if man.get('kind') != 'driver': raise updpkg.Refused('wrong_kind', 'This package is not a GPU driver pack')
+        d = man['driver']; ST.update(to=str(d.get('version', ''))[:80], kind='driver')
+        if d.get('kernel') != os.uname().release: raise updpkg.Refused('kernel', 'The driver pack is for kernel %s; this appliance runs kernel %s. Use a driver pack built for %s' % (d.get('kernel'), os.uname().release, os.uname().release))
+        step('verify', 'Verify signature and checksums', 'done', 'Signed by the Lynceus release key %s · %d files verified · NVIDIA %s for kernel %s' % (man.get('key_id'), len(man['files']), d.get('version'), d.get('kernel')))
+        step('extract', 'Unpack the verified driver pack')
+        shutil.rmtree(work, ignore_errors=True); os.makedirs(work, mode=0o700)
+        updpkg.verify_file(spool, extract_to=work); os.unlink(spool)
+        inst = os.path.join(LIB, 'nvidia-driver-install.sh')
+        if not os.path.isfile(inst): raise updpkg.Refused('no_installer', 'The driver installer is not installed on this appliance (%s). Update Lynceus first' % inst)
+        rc = run_script(['bash', inst, 'install', os.path.join(work, man['top'])], cwd='/', env_extra={'LU_RUN': rid})
+        last = next((l for l in reversed(ST['log']) if ' RESULT ' in l or 'REFUSED:' in l), '')
+        msg = last.split('RESULT ', 1)[-1] if 'RESULT ' in last else last.split('REFUSED: ', 1)[-1]
+        if rc == 0: finish('done', 'GPU driver installed: NVIDIA %s. %s' % (d.get('version'), msg.split(': ', 1)[-1]))
+        elif rc == 3: finish('failed', 'Refused: %s. Nothing was changed' % msg)
+        else: finish('failed', 'The driver installation failed (exit %d) and was undone. %s' % (rc, msg))
+    except updpkg.Refused as e:
+        cur = next((s['id'] for s in ST['steps'] if s['state'] == 'running'), 'verify')
+        step(cur, next((s['title'] for s in ST['steps'] if s['id'] == cur), cur), 'failed', str(e))
+        finish('failed', 'Refused: %s. Nothing was changed' % e)
+    finally:
+        try: os.unlink(spool)
+        except OSError: pass
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def driver_remove(req):
+    ST['kind'] = 'driver'
+    inst = os.path.join(LIB, 'nvidia-driver-install.sh')
+    if not os.path.isfile(inst): step('remove', 'Remove the GPU driver', 'failed', 'The driver installer is not installed'); finish('failed', 'Nothing was changed'); return
+    rc = run_script(['bash', inst, 'uninstall'], cwd='/', env_extra={'LU_RUN': req['id']})
+    last = next((l for l in reversed(ST['log']) if ' RESULT ' in l), '')
+    finish('done' if rc == 0 else 'failed', ('GPU driver removed. ' if rc == 0 else 'Removing the GPU driver failed (exit %d). ' % rc) + (last.split('RESULT ', 1)[-1] if last else ''))
+
+
+def rootpw(req):
+    ST['kind'] = 'rootpw'
+    p = os.path.join(LIB, 'lynceus_rootpw.py')
+    try:
+        st = os.lstat(p)
+        if st.st_uid != 0 or stat.S_IMODE(st.st_mode) & 0o022 or stat.S_ISLNK(st.st_mode): raise OSError('not root-owned')
+    except OSError:
+        try: os.unlink(os.path.join(UPD, 'rootpw.req'))
+        except OSError: pass
+        step('set', 'Set the root password', 'failed', 'The root password helper is not installed (%s)' % p); finish('failed', 'Nothing was changed'); return
+    if LIB not in sys.path: sys.path.insert(0, LIB)
+    import lynceus_rootpw as RP
+    try:
+        if req.get('phase', 'start') == 'start':
+            # unsigned input: never sets the password by itself. Keep it root-only and show a code on the VM console (SEC-05)
+            step('read', 'Read the request')
+            pw = RP.read_secret(UPD, req['id'])
+            e = RP.policy_error(pw)
+            if e: raise RP.Refused(e)
+            step('read', 'Read the request', 'done')
+            step('confirm', 'Show a confirmation code on the VM console')
+            r = RP.stage(ROOTD, req['id'], req['who'], pw); pw = None
+            ST['exp'] = r['exp']
+            step('confirm', 'Show a confirmation code on the VM console', 'done', 'Shown on %s' % ', '.join(r['consoles']))
+            now = time.time()
+            ST.update(state='confirm', message='Enter the confirmation code shown on the VM console to apply the change. Nothing is changed until then', t1=now)
+            log('RESULT confirm: waiting for the console confirmation code'); save()
+            return
+        try: os.unlink(os.path.join(UPD, 'rootpw.req'))      # step 2 never reads a password from the web service
+        except OSError: pass
+        step('code', 'Check the confirmation code')
+        pw = RP.take(ROOTD, req['id'], req.get('code', ''))
+        step('code', 'Check the confirmation code', 'done')
+        step('set', 'Set the root password')
+        r = RP.apply(pw); pw = None
+        ssh = r['ssh_root']
+        step('set', 'Set the root password', 'done', 'Account %s · SSH root login: %s' % ('unlocked' if r['unlocked'] else 'unlock not needed', ssh))
+        ST['ssh_root'] = ssh
+        finish('done', 'The root password was set. Use it on the VM console. SSH root login stays off' if ssh == 'no' else
+               'The root password was set. Note: sshd reports PermitRootLogin %s; Lynceus appliances keep it off (PermitRootLogin no)' % ssh)
+    except RP.Refused as e:
+        cur = next((s['id'] for s in ST['steps'] if s['state'] == 'running'), 'read')
+        step(cur, next((s['title'] for s in ST['steps'] if s['id'] == cur), cur), 'failed', str(e))
+        finish('failed', 'Refused: %s. Nothing was changed' % e)
+
+
+ROOT_UID = 0
+DIRS = ((ROOTD, 0o755), (SPOOL, 0o700), (WORK, 0o700))      # deploy/runtime-setup.sh creates them; deploy/seal.sh empties spool and work but keeps the folders
+
+
+def ensure_dirs(dirs=None):
+    """Make sure the applier's own folders are root-owned real folders with the right mode before anything is copied.
+    A missing folder is created. A root-owned folder with another mode is set to the right mode. A folder that is a symbolic
+    link, not a folder or not owned by root is left exactly as it is (no chmod, nothing written into it) and the run is refused.
+    Opened with O_NOFOLLOW so that the folder checked is the folder changed. Returns (path, reason) of the first refusal, or
+    ('', '') when all are fine"""
+    for d, m in (dirs or DIRS):
+        try: os.mkdir(d, m); made = True
+        except FileExistsError: made = False
+        except OSError as e: return d, '%s could not be created (%s)' % (d, e.strerror or e)
+        try: fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            st = os.lstat(d)
+            return d, '%s is %s, not a folder' % (d, 'a symbolic link' if stat.S_ISLNK(st.st_mode) else 'a file')
+        try:
+            st = os.fstat(fd)
+            if st.st_uid != ROOT_UID: return d, '%s is owned by user id %d, not by root' % (d, st.st_uid)
+            if made or stat.S_IMODE(st.st_mode) != m: os.fchmod(fd, m)      # mkdir honours the umask; an existing root folder is only tightened to m
+        finally: os.close(fd)
+    return '', ''
+
+
+def main():
+    bad, why = ensure_dirs()
+    if bad == ROOTD:      # the status file lives in ROOTD: nothing can be written there, so the reason goes to the log and the journal
+        log('Refused: %s. Nothing was changed' % why); raise SystemExit('refusing: %s' % why)
+    lk = open(ROOTD + '/lock', 'w')
+    try: fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: raise SystemExit('another update is running')
+    req = read_request(); STATUS[0] = STF[req['action']]
+    try: frm = open(OPT + '/VERSION').read().strip()
+    except OSError: frm = '?'
+    ST.clear(); ST.update(id=req['id'], action=req['action'], who=req['who'], state='running', t0=time.time(), t1=None, steps=[], log=[], **{'from': frm, 'to': '', 'kind': ''})
+    log('%s requested by %s (run %s), installed %s' % (req['action'], req['who'], req['id'], frm)); save()
+    if bad:
+        step('folders', 'Check the update folders', 'failed', why)
+        finish('failed', 'Refused: %s. Nothing was changed' % why); return
+    try:
+        {'apply': apply, 'rollback': rollback, 'driver-install': driver_install, 'driver-remove': driver_remove, 'rootpw': rootpw}[req['action']](req)
+    except Exception as e:
+        finish('failed', 'Unexpected error: %s' % (str(e)[:300] or type(e).__name__))
+        raise
+
+
+if __name__ == '__main__':
+    main()

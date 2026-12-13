@@ -1,0 +1,11 @@
+<!-- Lynceus Real-time Network Diagnostics : original brand artwork. Hand-written SVG. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lynceus">
+<defs><linearGradient id="c1g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2F6FB5"/><stop offset="1" stop-color="#5BA3D9"/></linearGradient>
+<linearGradient id="c1h" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect width="64" height="64" rx="14" fill="url(#c1g)"/>
+<rect width="64" height="64" rx="14" fill="url(#c1h)"/>
+<path d="M4 20H60V24H4Z" fill="#fff"/>
+<g fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="miter"><path d="M6 22V35L11 42H23L28 35V22"/><path d="M36 22V35L41 42H53L58 35V22"/></g>
+<path d="M10 37 17 30 47 34 54 27" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="17" cy="30" r="3" fill="#fff"/><circle cx="47" cy="34" r="3" fill="#fff"/>
+</svg>

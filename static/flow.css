@@ -1,0 +1,108 @@
+/* 흐름도(static/flow.js): 경로 진단 · Traceflow. 색은 guide.css 의 --g-* 테마 변수를 그대로 쓴다(밝은 · 어두운 화면) */
+.fl-wrap{overflow-x:auto;overflow-y:hidden;padding:4px 0 2px;border:1px solid var(--line);border-radius:4px;background:var(--g-leg)}
+.fl-svg{display:block;font-family:inherit;max-width:none}
+.fl-z rect{stroke-width:1}
+.fl-z-out rect{fill:transparent;stroke:var(--g-zb);stroke-dasharray:5 4}
+.fl-z-logical rect{fill:var(--g-zone);stroke:var(--g-zb);stroke-dasharray:3 3}
+.fl-zn{font-weight:500}
+.fl-cb{fill:var(--g-node);stroke:var(--g-nb);stroke-width:1}
+.fl-card:hover .fl-cb,.fl-card:focus-visible .fl-cb{stroke:var(--g-cp);stroke-width:1.5}
+.fl-card:focus{outline:none}
+.fs-ok .fl-cb{stroke:color-mix(in srgb,var(--g-ok) 35%,var(--g-nb))}
+.fs-bad .fl-cb{stroke:var(--g-bad);stroke-width:1.5;fill:var(--g-badf)}
+.fs-warn .fl-cb{stroke:var(--g-warn);stroke-width:1.25}
+.fs-bad .g-tb{fill:var(--g-bad)}
+.fl-dim .fl-cb{stroke-dasharray:4 3;fill:transparent}
+.fl-fwc .fl-cb{fill:var(--g-zone)}
+.fl-tt{font-size:12.5px}
+.fl-no circle{fill:var(--g-cp)}
+.fl-no text{fill:var(--g-cpt);font-size:11px;font-weight:700}
+.fl-ict{font-size:9px;font-weight:700;fill:var(--g-mut)}
+.fl-vmf{fill:var(--g-zone)!important}
+.fl-vpcb{fill:none;stroke:var(--g-nsx);stroke-width:1;stroke-dasharray:3 2}
+.fl-natb{fill:var(--g-node);stroke:var(--g-nsx);stroke-width:1.1}
+.fl-nata{fill:none;stroke:var(--g-nsx);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fl-lbc{fill:var(--g-node);stroke:var(--g-nsx);stroke-width:1.2}
+.fl-lba{fill:none;stroke:var(--g-nsx);stroke-width:1.4;stroke-linecap:round}
+.fl-lbd{fill:var(--g-nsx)}
+.fl-nic{fill:var(--g-node);stroke:var(--g-vlan);stroke-width:1.1}
+.fl-nicl{stroke:var(--g-vlan);stroke-width:1.25}
+.fl-tep{fill:var(--g-node);stroke:var(--g-tep);stroke-width:1.1}
+.fl-tept{fill:var(--g-tep);font-size:9.5px;font-weight:700}
+.fl-gen{fill:var(--g-node);stroke:var(--g-nb)}
+/* 방화벽 벽돌: 동작별 색 */
+.fl-allow .g-bk{fill:color-mix(in srgb,var(--g-ok) 8%,var(--g-node));stroke:color-mix(in srgb,var(--g-ok) 60%,var(--g-nb))}.fl-allow .g-bkl{stroke:var(--g-ok)}
+.fl-drop .g-bk{fill:var(--g-badf);stroke:var(--g-bad);stroke-width:1.25}.fl-drop .g-bkl{stroke:var(--g-bad)}
+.fl-warnr .g-bk{fill:var(--g-exf);stroke:var(--g-warn)}.fl-warnr .g-bkl{stroke:var(--g-warn)}
+.fl-off .g-bk{fill:transparent;stroke:var(--g-nb);stroke-dasharray:3 2}.fl-off .g-bkl{stroke:var(--g-nb);opacity:.6}
+.fl-unk .g-bk{fill:var(--g-zone);stroke:var(--g-mut)}.fl-unk .g-bkl{stroke:var(--g-mut)}
+/* 상태 띠(카드 아래) */
+.fl-bg rect{stroke-width:1}
+.fl-bgt{font-size:10.5px;font-weight:700;letter-spacing:.03em}
+.fl-bg-ok rect{fill:transparent;stroke:color-mix(in srgb,var(--g-ok) 45%,var(--g-nb))}.fl-bg-ok text{fill:var(--g-ok)}
+.fl-bg-bad rect{fill:var(--g-badf);stroke:var(--g-bad)}.fl-bg-bad text{fill:var(--g-bad)}
+.fl-bg-off rect,.fl-bg-unk rect{fill:var(--g-node);stroke:var(--g-nb);stroke-dasharray:3 2}.fl-bg-off text,.fl-bg-unk text{fill:var(--g-mut)}
+.fl-dot-ok{fill:var(--g-ok)}.fl-dot-bad{fill:var(--g-bad)}.fl-dot-unk{fill:var(--g-nb)}
+.fl-mini.fs-ok .fl-cb{stroke:var(--g-nb)}
+/* 흐름선 */
+.fl-ln{fill:none;stroke-width:1.25;stroke-linecap:round}
+.fl-int{stroke:var(--g-flow)}
+.fl-gen{stroke:var(--g-gen);stroke-dasharray:7 4;stroke-width:1.25}
+path.fl-ln.fl-gen{fill:none}
+.fl-vlan{stroke:var(--g-vlan);stroke-width:1.25}
+.fl-phy{stroke:var(--g-phy)}
+.fl-bad{stroke:var(--g-bad)}
+.fl-dash{stroke-dasharray:5 4}
+.fl-mk.fl-int path{fill:var(--g-flow)}.fl-mk.fl-gen path{fill:var(--g-gen)}.fl-mk.fl-vlan path{fill:var(--g-vlan)}.fl-mk.fl-phy path{fill:var(--g-phy)}.fl-mk.fl-bad path{fill:var(--g-bad)}
+.fl-pill rect{fill:var(--g-node);stroke-width:1}
+.fl-pt{font-size:11px;font-weight:500}
+.fl-p-gen rect{stroke:var(--g-gen)}.fl-p-gen text{fill:var(--g-gen)}
+.fl-p-vlan rect{stroke:var(--g-vlan)}.fl-p-vlan text{fill:var(--g-vlan)}
+.fl-p-phy rect,.fl-p-nt rect{stroke:var(--g-phy);stroke-dasharray:3 2}.fl-p-phy text,.fl-p-nt text{fill:var(--g-mut)}
+.fl-tepl{fill:var(--g-tep)!important}
+.fl-fant{font-weight:600}
+.fl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.fl-head .mut{font-size:13px}
+.fl-z-vhost rect{fill:var(--g-host);stroke:var(--g-hostb);stroke-dasharray:6 3}
+/* 흐름도 하나로: 카드 선택 · 세부 정보 패널 · LB 유형(SNAT · 연결 · TLS · 응답 경로) · 멤버 구간 Geneve/VLAN */
+.fl-sel .fl-cb{stroke:var(--g-cp)!important;stroke-width:1.75!important}
+.fl-card:focus-visible .fl-cb{stroke-dasharray:none}
+.fl-det{margin-top:8px;border:1px solid var(--line);border-left:2px solid var(--g-cp);border-radius:4px;padding:10px 12px;background:var(--card)}
+.fl-dhint{margin:0}
+.fl-dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.fl-dk{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.fl-dh .fl-dt{font-size:15px}
+.fl-dh .grow{flex:1}
+.fl-dtab{border-collapse:collapse;width:100%;font-size:13px}
+.fl-dtab th{text-align:left;font-weight:600;color:var(--mut);padding:3px 14px 3px 0;vertical-align:top;white-space:nowrap;width:1%}
+.fl-dtab td{padding:3px 0;overflow-wrap:anywhere}
+.fl-dtab tr+tr th,.fl-dtab tr+tr td{border-top:1px solid var(--line)}
+.fl-dlinks{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:8px}
+.fl-dl{font-size:13px}
+.fl-dn{margin:6px 0 0;font-size:12.5px}
+.fl-snat rect{fill:color-mix(in srgb,var(--g-nsx) 6%,var(--g-node));stroke:color-mix(in srgb,var(--g-nsx) 55%,var(--g-nb));stroke-width:1}
+.fl-snat .fl-snatt{fill:var(--g-mut);font-weight:600}
+.fl-snat .fl-snatv{fill:var(--g-nsx)}
+.fl-snat-warn rect{fill:var(--g-exf);stroke:var(--g-warn)}.fl-snat-warn .fl-snatv{fill:var(--g-warn)}
+.fl-snat-bad rect{fill:var(--g-badf);stroke:var(--g-bad)}.fl-snat-bad .fl-snatv,.fl-snat-bad .fl-snatt{fill:var(--g-bad)}
+.fl-connt{fill:var(--g-mut);font-weight:600}
+.fl-ret{stroke-dasharray:6 4;stroke-width:1.25}
+.fl-warn{stroke:var(--g-warn)}
+.fl-mk.fl-warn path{fill:var(--g-warn)}
+.fl-rett text{fill:var(--g-mut);font-style:italic}
+.fl-rett.warn text{fill:var(--g-warn);font-style:normal;font-weight:600}.fl-rett.bad text{fill:var(--g-bad);font-style:normal;font-weight:600}
+.fl-lock rect{fill:var(--g-node);stroke:var(--g-ok);stroke-width:1.1}.fl-lock path{fill:none;stroke:var(--g-ok);stroke-width:1.25;stroke-linecap:round}
+.fl-lockend rect{stroke:var(--g-warn)}.fl-lockend path{stroke:var(--g-warn)}
+.fl-term path{stroke:var(--g-flow);stroke-width:1.5;stroke-linecap:round}
+.fl-gent{fill:var(--g-gen);font-weight:700}
+.fl-vlant{fill:var(--g-vlan);font-weight:600}
+.fl-p-tls rect{stroke:var(--g-ok)}.fl-p-tls text{fill:var(--g-ok)}
+.fl-dtab th,.fl-dtab td{padding:4px 14px 4px 0!important;height:auto!important;background:none!important;line-height:1.45}
+.fl-dtab td{padding-right:0!important}
+.fl-dtab td{white-space:pre-line}      /* app.css 의 td nowrap 을 풀어 긴 값(장비 오류 원문 · CLI 출력)이 칸 안에서 줄바꿈되게 */
+/* 확인하지 못함(4번째 상태, 회색): 카드 · 구역 · 흐름선 표지 */
+.fs-unk .fl-cb{stroke:var(--g-mut);stroke-width:1.25;stroke-dasharray:5 3;fill:var(--g-zone)}
+.fs-unk .g-tb{fill:var(--g-mut)}
+.fl-z-unknown rect{fill:transparent;stroke:var(--g-mut);stroke-dasharray:5 4}
+.fl-p-unk rect{stroke:var(--g-mut);stroke-dasharray:3 2}.fl-p-unk text{fill:var(--g-mut)}
+.fl-brdown{fill:var(--g-bad)}      /* L2 bridge 카드: uplink device 가 Up 이 아님 */

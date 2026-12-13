@@ -1,0 +1,6 @@
+<!-- Lynceus Real-time Network Diagnostics : original brand artwork. Hand-written SVG. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lynceus">
+<mask id="bm"><rect width="64" height="64" fill="#fff"/><path d="M2 42 12 29.5 23 36.5 31 32M33 31 40 27.5 51 36.5 62 27" fill="none" stroke="#000" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="29.5" r="3.2" fill="#000"/><circle cx="23" cy="36.5" r="3.2" fill="#000"/><circle cx="40" cy="27.5" r="3.2" fill="#000"/><circle cx="51" cy="36.5" r="3.2" fill="#000"/></mask>
+<path d="M29.5 28Q32 24.200 34.5 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+<g fill="currentColor"><path d="M24 18.300H40V20.900H24Z"/><g mask="url(#bm)"><path d="M6.5 19.5H25Q29.5 19.5 29.5 24V29Q29.5 38 23 43Q18 46.6 12.5 45.5Q2.5 43 2.5 30V23.5Q2.5 19.5 6.5 19.5Z"/><path d="M57.5 19.5 H39 Q34.5 19.5 34.5 24 V29 Q34.5 38 41 43 Q46 46.6 51.5 45.5 Q61.5 43 61.5 30 V23.5 Q61.5 19.5 57.5 19.5Z"/></g></g>
+</svg>

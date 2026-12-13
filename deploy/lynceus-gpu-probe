@@ -1,0 +1,23 @@
+#!/bin/sh
+# GPU probe of the built-in AI (deploy/lynceus-gpu-probe.service, user lynceus-llm, GPU devices allowed, no network).
+# Lynceus itself runs with PrivateDevices=yes and cannot open /dev/nvidia*; this one-shot does it for it and writes the raw
+# output to /run/lynceus-gpu/last/ (world-readable, nothing secret: GPU name, memory, driver version, Vulkan device list).
+# Lynceus parses the files (app/gpu.py). Nothing here changes the system.
+#   smi.txt      nvidia-smi --query-gpu=index,pci.bus_id,name,memory.total,memory.used,memory.free,driver_version (CSV, MiB)
+#   devices.txt  /opt/lynceus-llm-gpu/llama-server --list-devices  (the devices llama.cpp itself sees: "Vulkan0: <name> (<total> MiB, <free> MiB free)")
+#   vulkan.txt   vulkaninfo --summary, only when the tool is installed (optional)
+#   *.rc exit codes, time = when the probe ran
+umask 022
+O=/run/lynceus-gpu
+T=$(mktemp -d "$O/.probe.XXXXXX") || exit 1
+chmod 755 "$T"
+if command -v nvidia-smi >/dev/null 2>&1; then
+  timeout 20 nvidia-smi --query-gpu=index,pci.bus_id,name,memory.total,memory.used,memory.free,driver_version --format=csv,noheader,nounits > "$T/smi.txt" 2>&1; echo $? > "$T/smi.rc"
+else echo 127 > "$T/smi.rc"; fi
+if [ -x /opt/lynceus-llm-gpu/llama-server ]; then
+  timeout 60 /opt/lynceus-llm-gpu/llama-server --list-devices > "$T/devices.txt" 2>&1; echo $? > "$T/devices.rc"
+else echo 127 > "$T/devices.rc"; fi
+if command -v vulkaninfo >/dev/null 2>&1; then timeout 20 vulkaninfo --summary > "$T/vulkan.txt" 2>&1; echo $? > "$T/vulkan.rc"; fi
+date +%s > "$T/time"
+rm -rf "$O/last.old"; [ -d "$O/last" ] && mv "$O/last" "$O/last.old"; mv "$T" "$O/last"; rm -rf "$O/last.old"
+exit 0

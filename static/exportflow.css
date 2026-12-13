@@ -1,0 +1,150 @@
+/* Export Requests 흐름 그림(static/exportflow.js). 색은 app.css · theme.css 의 변수에서 섞어 만들어 밝은 · 어두운 테마를 따라간다. */
+.xf{--xf-ac:var(--pb,#0095d3);--xf-ac2:var(--ac,#49afd9);--xf-ok:var(--ok,#53d84e);--xf-bad:var(--bad,#ad000e);--xf-warn:var(--imm,#e6c347);
+ --xf-tx:var(--fg);--xf-mu:var(--mut);--xf-ln:var(--line);
+ --xf-t1:color-mix(in srgb,var(--card) 86%,var(--fg) 14%);--xf-t2:color-mix(in srgb,var(--card) 96%,var(--bg) 4%);
+ --xf-ic:color-mix(in srgb,var(--fg) 72%,var(--card));--xf-idle:color-mix(in srgb,var(--mut) 55%,var(--card));
+ --xf-cv:color-mix(in srgb,var(--card) 62%,var(--bg));--xf-dot:color-mix(in srgb,var(--fg) 9%,transparent);
+ --xf-shc:rgba(0,0,0,.28);position:relative;overflow:hidden}
+[data-theme=light] .xf{--xf-shc:rgba(20,50,80,.13);--xf-t1:#ffffff;--xf-t2:color-mix(in srgb,var(--card) 92%,var(--bg) 8%);--xf-cv:color-mix(in srgb,var(--bg) 70%,var(--card));--xf-dot:color-mix(in srgb,var(--fg) 8%,transparent)}
+.xf-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.xf-h{margin:0;font-size:17px;font-weight:500}
+.xf-sub{margin:3px 0 0;color:var(--mut);font-size:13px}
+.xf-lg{display:flex;gap:14px;font-size:12px;color:var(--mut);align-items:center;padding-top:4px}
+.xf-lg span{display:inline-flex;align-items:center;gap:6px}.xf-lg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.xf-lg .lg-done i{background:var(--xf-ok)}.xf-lg .lg-now i{background:var(--xf-ac2)}.xf-lg .lg-bad i{background:var(--xf-bad)}
+.xf-live{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--xf-ac2);border:1px solid color-mix(in srgb,var(--xf-ac2) 45%,transparent);border-radius:12px;padding:3px 10px 3px 8px;margin-top:2px}
+.xf-live i{width:8px;height:8px;border-radius:50%;background:var(--xf-ac2)}
+.xf-cv{border:1px solid var(--xf-ln);border-radius:6px;background:linear-gradient(180deg,color-mix(in srgb,var(--xf-cv) 100%,transparent),color-mix(in srgb,var(--xf-cv) 80%,var(--card)));overflow:hidden;line-height:0}
+.xf-svg{display:block;font-family:inherit;user-select:none}
+.xf-svg .dot{fill:var(--xf-dot)}
+.xf-svg .g-t1{stop-color:var(--xf-t1)}.xf-svg .g-t2{stop-color:var(--xf-t2)}
+.xf-svg .g-c1{stop-color:color-mix(in srgb,var(--xf-ac) 78%,#002b44)}.xf-svg .g-c2{stop-color:color-mix(in srgb,var(--xf-ac2) 85%,#fff)}
+.xf-svg .g-k1{stop-color:color-mix(in srgb,var(--xf-ok) 80%,#0b2a05)}.xf-svg .g-k2{stop-color:color-mix(in srgb,var(--xf-ok) 82%,#fff)}
+.xf-svg .xg-p1{stop-color:var(--xf-ac)}.xf-svg .xg-p2{stop-color:color-mix(in srgb,var(--xf-ac2) 70%,#fff)}
+.xf-svg .shc{flood-color:var(--xf-shc)}
+/* 단계 상자 */
+.xf-svg .xtl{fill:url(#xf-gt);stroke:var(--xf-ln);stroke-width:1.2}
+.xf-svg .xtl-in{fill:none;stroke:color-mix(in srgb,#fff 10%,transparent);stroke-width:1}
+.xf-svg .xic{fill:none;stroke:var(--xf-ic);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.xf-svg .xic .ac{stroke:var(--xf-ac2)}.xf-svg .xic rect.ac{fill:color-mix(in srgb,var(--xf-ac2) 30%,transparent)}
+.xf-svg .xic .xfl{fill:var(--xf-ac2);stroke:none}.xf-svg .xic .bgf{fill:var(--xf-t1)}.xf-svg .xic .bgf.xnb{stroke:none;fill:var(--xf-t2)}
+.xf-svg .xic .xck{stroke:var(--xf-ac2);stroke-width:2.4}.xf-svg .xic .xb{stroke:var(--xf-bad);stroke-width:2.6}
+.xf-svg .xic .xdash{stroke-dasharray:2 2.6}.xf-svg .ict{fill:var(--xf-ic);stroke:none;font-size:9.5px;font-weight:700;letter-spacing:.04em}
+.xf-svg .nd .halo{opacity:0;fill:var(--xf-ac2)}
+.xf-svg .nd .halo{display:none}
+.xf-svg .nd .xring{fill:none;stroke:var(--xf-ac2);stroke-width:1;opacity:.45}
+.xf-svg .st-cur .xtl,.xf-svg .st-ready .xtl{fill:color-mix(in srgb,var(--xf-ac) 16%,var(--xf-t2));stroke:var(--xf-ac2);stroke-width:1.5}
+.xf-svg .st-cur .xic,.xf-svg .st-ready .xic{stroke:var(--xf-ic)}.xf-svg .st-cur .xic .ac,.xf-svg .st-ready .xic .ac{stroke:var(--xf-ac2)}
+.xf-svg .st-cur .xic .bgf,.xf-svg .st-ready .xic .bgf{fill:color-mix(in srgb,var(--xf-ac) 16%,var(--xf-t2))}
+.xf-svg .st-cur .xic .xfl,.xf-svg .st-ready .xic .xfl{fill:var(--xf-ac2)}.xf-svg .st-cur .ict{fill:var(--xf-ic)}
+.xf-svg .st-final .xtl{stroke:var(--xf-ok);stroke-width:1.5}.xf-svg .st-final .xring{display:none}
+.xf-svg .st-wait .xtl,.xf-svg .st-warn .xtl{stroke:var(--xf-warn);stroke-width:1.6}.xf-svg .st-wait .xring{stroke:var(--xf-warn)}
+.xf-svg .st-done .xtl{stroke:var(--xf-ln)}.xf-svg .st-done .xic{stroke:color-mix(in srgb,var(--xf-ic) 70%,var(--card))}.xf-svg .st-done .xic .ac{stroke:var(--xf-ic)}
+.xf-svg .st-bad .xtl{stroke:var(--xf-bad);stroke-width:1.5;fill:color-mix(in srgb,var(--xf-bad) 8%,var(--xf-t2))}.xf-svg .st-bad .xic{stroke:color-mix(in srgb,var(--xf-bad) 60%,var(--xf-ic))}
+.xf-svg .st-skip,.xf-svg .cap.st-skip{opacity:.38}.xf-svg .st-gone .xtl{stroke-dasharray:4 4}.xf-svg .st-gone .xic{opacity:.5}
+.xf-svg .bdg circle{stroke:var(--card);stroke-width:2.5}.xf-svg .bdg path{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.xf-svg .b-ok>circle{fill:var(--xf-ok)}.xf-svg .b-bad>circle{fill:var(--xf-bad)}.xf-svg .b-warn>circle{fill:var(--xf-warn)}.xf-svg .b-gone>circle{fill:var(--xf-idle)}
+.xf-svg .b-warn .clk{fill:none;stroke:#fff;stroke-width:1.6}.xf-svg .b-warn path{stroke-width:1.6}
+/* 글 */
+.xf-svg text{font-family:inherit}
+.xf-svg .stp-l{fill:var(--xf-mu);font-size:10.5px;font-weight:600;letter-spacing:.09em;opacity:.85}
+.xf-svg .ct{fill:var(--xf-tx);font-size:13.5px;font-weight:600}
+.xf-svg .cs{fill:var(--xf-mu);font-size:12px}
+.xf-svg .cd{fill:var(--xf-tx);font-size:12px;font-weight:500}.xf-svg .cd2{fill:var(--xf-mu);font-size:11.5px}
+.xf-svg .cap.st-cur .stp-l,.xf-svg .cap.st-ready .stp-l{fill:var(--xf-ac2);opacity:1}.xf-svg .cap.st-wait .stp-l,.xf-svg .cap.st-warn .stp-l{fill:var(--xf-warn);opacity:1}.xf-svg .cap.st-bad .stp-l{fill:var(--xf-bad);opacity:1}.xf-svg .cap.st-final .stp-l{fill:var(--xf-ok);opacity:1}
+.xf-svg .xt-bad{fill:var(--xf-bad)}.xf-svg .xt-warn{fill:var(--xf-warn)}.xf-svg .xt-ok{fill:var(--xf-ok)}.xf-svg .xt-ac{fill:var(--xf-ac2)}
+/* 이음선 */
+.xf-svg .sg path{fill:none;stroke-linecap:round}
+.xf-svg .sg-idle .ln{stroke:var(--xf-idle);stroke-width:1.6;stroke-dasharray:3 6}
+.xf-svg .sg-skip .ln{stroke:var(--xf-idle);stroke-width:1.4;stroke-dasharray:2 7;opacity:.45}
+.xf-svg .sg-done .ln{stroke:color-mix(in srgb,var(--xf-mu) 70%,var(--xf-idle));stroke-width:1.8}
+.xf-svg .sg-bad .ln{stroke:var(--xf-bad);stroke-width:1.6;stroke-dasharray:6 5}
+.xf-svg .sg-flow .under,.xf-svg .sg-tour .under{display:none}
+.xf-svg .sg-flow .ln{stroke:var(--xf-ac2);stroke-width:2;stroke-dasharray:8 7;animation:xf-flow .9s linear infinite}
+.xf-svg .sg-tour .under{stroke:color-mix(in srgb,var(--xf-ac2) 10%,transparent);stroke-width:6}
+.xf-svg .sg-tour .ln{stroke:color-mix(in srgb,var(--xf-ac2) 65%,var(--xf-idle));stroke-width:2;stroke-dasharray:6 8;animation:xf-flow 1.6s linear infinite}
+.xf-svg .sg-prog .trk{stroke:color-mix(in srgb,var(--xf-idle) 45%,transparent);stroke-width:8}
+.xf-svg .sg-prog .pf{stroke:var(--xf-ac);stroke-width:8;transition:stroke-dasharray .9s linear}
+.xf-svg .sg-prog .psh{display:none}
+.xf-svg .sg-prog .xpk{stroke:rgba(255,255,255,.45);stroke-width:3;stroke-dasharray:1.5 16;animation:xf-flow .7s linear infinite}
+.xf-svg .xah{stroke:none}.xf-svg .ah-idle,.xf-svg .ah-skip{fill:var(--xf-idle)}.xf-svg .ah-done{fill:color-mix(in srgb,var(--xf-mu) 70%,var(--xf-idle))}.xf-svg .ah-flow,.xf-svg .ah-tour,.xf-svg .ah-prog{fill:var(--xf-ac2)}.xf-svg .ah-bad{fill:var(--xf-bad)}.xf-svg .ah-warn{fill:var(--xf-warn)}
+.xf-svg .sgl{fill:var(--xf-mu);font-size:10.5px;letter-spacing:.02em}
+.xf-svg .xpgl{fill:var(--xf-ac2);font-size:15px;font-weight:700}.xf-svg .xpgr{fill:var(--xf-tx);font-size:11.5px;font-weight:500}
+/* 실패 · 다시 보내기 */
+.xf-svg .fl-g .br{fill:none;stroke:var(--xf-idle);stroke-width:1.5;stroke-dasharray:3 5}
+.xf-svg .fl-g .rt{fill:none;stroke:var(--xf-idle);stroke-width:1.5;stroke-dasharray:3 5;stroke-linejoin:round}
+.xf-svg .fl-g .rt.xon{stroke:var(--xf-ac2);stroke-width:2;stroke-dasharray:7 6;animation:xf-flow 1.1s linear infinite}
+.xf-svg .rtl{fill:var(--xf-mu);font-size:11px;font-weight:600}.xf-svg .rtl.xon{fill:var(--xf-ac2)}
+.xf-svg .fbx{fill:var(--xf-t2);stroke:var(--xf-idle);stroke-width:1.2;stroke-dasharray:4 4}
+.xf-svg .fic{fill:none;stroke:var(--xf-idle);stroke-width:2.6;stroke-linecap:round}
+.xf-svg .fbt{fill:var(--xf-mu);font-size:13px;font-weight:600}.xf-svg .fbs{fill:var(--xf-mu);font-size:11px}
+.xf-svg .fl-g.st-bad .fbx{fill:color-mix(in srgb,var(--xf-bad) 8%,var(--xf-t2));stroke:var(--xf-bad);stroke-dasharray:none;stroke-width:1.5}
+.xf-svg .fl-g.st-bad .fic{stroke:var(--xf-bad)}.xf-svg .fl-g.st-bad .fbt{fill:var(--xf-bad)}.xf-svg .fl-g.st-bad .br{stroke:var(--xf-bad);stroke-dasharray:5 4;stroke-width:1.6}
+.xf-svg .fl-g.st-warn .fbx{stroke:var(--xf-warn);stroke-dasharray:none}.xf-svg .fl-g.st-warn .fic,.xf-svg .fl-g.st-warn .br{stroke:var(--xf-warn)}.xf-svg .fl-g.st-warn .fbt{fill:var(--xf-warn)}
+.xf-svg .fl-g.st-skip{opacity:.45}
+/* 반려 · 취소 · 만료 */
+.xf-svg .xstp .bus{fill:none;stroke:var(--xf-idle);stroke-width:1.4;stroke-dasharray:3 5}.xf-svg .xstp .dia{fill:var(--xf-t2);stroke:var(--xf-idle);stroke-width:1.3}
+.xf-svg .chp rect{fill:var(--xf-t2);stroke:var(--xf-idle);stroke-width:1}.xf-svg .chp .cdot{fill:var(--xf-idle)}.xf-svg .chl{fill:var(--xf-mu);font-size:11.5px;font-weight:500}
+.xf-svg .xstp.xon .bus{stroke:var(--xf-mu);stroke-dasharray:none;stroke-width:1.6}
+.xf-svg .chp.xon rect{stroke-width:1.4}.xf-svg .chp.xon .chl{fill:var(--xf-tx);font-weight:700}
+.xf-svg .c-rejected.xon rect{stroke:var(--xf-bad);fill:color-mix(in srgb,var(--xf-bad) 8%,var(--xf-t2))}.xf-svg .c-rejected.xon .cdot{fill:var(--xf-bad)}
+.xf-svg .c-cancelled.xon rect,.xf-svg .c-expired.xon rect{stroke:var(--xf-mu);fill:color-mix(in srgb,var(--xf-mu) 16%,var(--xf-t2));filter:none}.xf-svg .c-cancelled.xon .cdot,.xf-svg .c-expired.xon .cdot{fill:var(--xf-mu)}
+/* 알림 · 감사 줄 */
+.xf-svg .lbx{fill:color-mix(in srgb,var(--xf-t2) 70%,transparent);stroke:var(--xf-ln);stroke-width:1}
+.xf-svg .lic{fill:none;stroke:var(--xf-mu);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.xf-svg .lt{fill:var(--xf-mu);font-size:10.5px;font-weight:700;letter-spacing:.09em}.xf-svg .ls{fill:var(--xf-mu);font-size:11px}
+.xf-svg .rail{stroke:var(--xf-idle);stroke-width:1.2;stroke-dasharray:2 4;fill:none}
+.xf-svg .tk{fill:var(--xf-t2);stroke:var(--xf-idle);stroke-width:1.4}.xf-svg .tk.xon{stroke:none}.xf-svg .tk.xt-ok{fill:var(--xf-ok)}.xf-svg .tk.xt-bad{fill:var(--xf-bad)}
+.xf-svg .tkr{display:none}.xf-svg .tkr.xt-ok{stroke:var(--xf-ok)}.xf-svg .tkr.xt-bad{stroke:var(--xf-bad)}
+.xf-svg .tkl{fill:var(--xf-mu);font-size:11px;opacity:.8}.xf-svg .tkl.xon{fill:var(--xf-tx);opacity:1;font-weight:500}
+/* 설명 칸 */
+.xf-det{margin-top:14px}
+.xf-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.xf-sr{font-size:20px;font-weight:400;letter-spacing:.01em}
+.xf-fn{color:var(--mut);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:46ch}
+.xf-nav{display:inline-flex;align-items:center;gap:8px;font-size:12px}.xf-nav button{min-width:30px;padding:0 8px;font-size:16px;line-height:1}
+.xf-prog{margin-top:12px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--xf-ac2) 35%,var(--xf-ln));border-radius:6px;background:color-mix(in srgb,var(--xf-ac2) 7%,transparent)}
+.xf-pbar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--xf-idle) 40%,transparent);overflow:hidden;position:relative}
+.xf-pbar i{display:block;height:100%;border-radius:5px;background:var(--xf-ac);transition:width .9s linear;position:relative;overflow:hidden}
+.xf-pbar i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.08) 0 8px,transparent 8px 16px);background-size:22.6px 100%;animation:xf-stripe .8s linear infinite}
+.xf-pbar.wait i{width:30%!important;animation:xf-indet 1.4s ease-in-out infinite}
+.xf-pn{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-top:8px;font-size:13px;color:var(--mut)}.xf-pp{font-size:20px;font-weight:500;color:var(--xf-ac2)}
+.xf-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 24px;margin-top:14px}
+.xf-f{min-width:0}.xf-f label{display:block;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
+.xf-f>div{font-size:13.5px;overflow-wrap:anywhere}.xf-f .xt-bad{color:var(--xf-bad)}.xf-f .xt-warn,.xf-cd.xt-warn{color:var(--xf-warn)}.xf-cd.xt-bad{color:var(--xf-bad)}
+.xf-path{display:block;font-size:12px;margin-top:2px;color:var(--mut);background:none;padding:0}
+.xf-res{margin-top:14px;padding:10px 14px;border-radius:4px;border-left:3px solid var(--xf-ok);background:color-mix(in srgb,var(--xf-ok) 9%,transparent);font-size:13px;overflow-wrap:anywhere}
+.xf-res.xf-rbad{border-left-color:var(--xf-bad);background:color-mix(in srgb,var(--xf-bad) 10%,transparent)}
+.xf-res label{display:block;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
+.xf-foot{margin:10px 0 0;font-size:12px}
+.xf-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 22px}
+.xf-hw{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mut)}
+.xf-hw i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:700;color:var(--xf-ac2);border:1.5px solid color-mix(in srgb,var(--xf-ac2) 60%,transparent)}
+/* 표: 행 선택 · 단계 알약 */
+tr.xf-row{cursor:pointer}
+tr.xf-on>td{background:color-mix(in srgb,var(--xf-ac2,var(--ac)) 13%,transparent)!important}
+tr.xf-on>td:first-child{box-shadow:inset 3px 0 0 var(--pb,#0095d3)}
+.xf-stc{display:inline-block}
+.xf-pill{display:flex;align-items:center;margin:0 0 5px;height:8px}
+.xf-pd{width:8px;height:8px;border-radius:50%;display:inline-block;box-sizing:border-box;border:1.5px solid color-mix(in srgb,var(--mut) 60%,transparent);flex:0 0 auto}
+.xf-pd.pd-d{background:var(--ok);border-color:var(--ok)}.xf-pd.pd-b{background:var(--bad);border-color:var(--bad)}.xf-pd.pd-s{opacity:.35}
+.xf-pd.pd-c{background:var(--ac,#49afd9);border-color:var(--ac,#49afd9)}
+.xf-pl{width:10px;height:1.5px;background:color-mix(in srgb,var(--mut) 45%,transparent);display:inline-block;flex:0 0 auto}.xf-pl.pd-d{background:color-mix(in srgb,var(--mut) 75%,transparent)}
+@keyframes xf-flow{to{stroke-dashoffset:-30}}
+@keyframes xf-ants{to{stroke-dashoffset:-22}}
+@keyframes xf-glow{0%,100%{opacity:.18}50%{opacity:.55}}
+@keyframes xf-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes xf-blink{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes xf-stripe{to{background-position:22.6px 0}}
+@keyframes xf-indet{0%{margin-left:-30%}100%{margin-left:100%}}
+@media(prefers-reduced-motion:reduce){.xf *,.xf-pd{animation:none!important;transition:none!important}}
+/* 범례: 사람의 결정(승인 · 암호 입력)을 기다리는 단계는 주황(흐름 그림의 대기 노드와 같은 색) */
+.xf-lg .lg-wait i{background:var(--xf-warn)}
+/* LIVE: 1초 읽기가 되는 동안 초록 점(맥동 없음), 실패하면 회색 + Reconnecting */
+.xf-live{color:var(--mut);border-color:var(--line)}
+.xf-live i{background:var(--xf-ok)}
+.xf-live.xf-off{color:var(--mut);border-color:var(--line)}.xf-live.xf-off i{background:var(--mut);animation:none}
+/* 미도달 단계: 불투명도를 낮추는 대신 점선 테두리 + 보조 글자색(라이트 테마에서 읽히게) */
+.xf-svg .st-skip,.xf-svg .cap.st-skip,.xf-svg .fl-g.st-skip{opacity:.75}
+.xf-svg .st-skip .xtl{stroke-dasharray:4 4}
+:root[data-theme=light] .xf-svg .stp-l{opacity:1}

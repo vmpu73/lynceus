@@ -1,0 +1,21 @@
+# Lynceus software update applier (root, one run per request). Started by the web app (user nts) with
+#   systemctl start --no-block lynceus-update.service
+# which deploy/52-lynceus-update.rules allows for this unit only (start; not stop, not any other unit).
+# The applier reads the request and the staged package from the app data folder as untrusted input, copies the package into
+# the root-only spool /var/lib/lynceus-update/spool, verifies the Ed25519 signature and every checksum itself and only then
+# runs the package's deploy/upgrade.sh (or the kept rollback.sh). Progress: /var/lib/lynceus-update/status.json.
+# Not enabled: it runs only when started. A second start while it runs does nothing.
+[Unit]
+Description=Lynceus software update (applies a signed package staged in the web UI)
+After=network-online.target nts-firstboot.service
+ConditionPathExists=/var/lib/nsx-troubleshooter/update/request.json
+[Service]
+Type=oneshot
+ExecStart=/opt/nsx-troubleshooter/venv/bin/python -I /usr/local/lib/lynceus-update/lynceus-updater
+# upgrade.sh stops and starts nsx-troubleshooter, swaps the Python environment and installs runtimes: it needs root.
+# The run must not be cut short by the restart of the web app, so it is a separate unit with a long time limit.
+TimeoutStartSec=3600
+KillMode=mixed
+UMask=0022
+StandardOutput=journal
+StandardError=journal

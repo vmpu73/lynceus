@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LChart demo</title>
+<style>
+  /* Demo page only (not shipped in the menu). The dark panel defines the app's tokens; the light
+     panel defines none, so the chart falls back to background detection. */
+  body{margin:0;background:#e9ecee;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2a30}
+  header{padding:18px 24px 6px}header h1{margin:0;font-size:19px;font-weight:600}header p{margin:4px 0 0;color:#5d6a72;font-size:13px}
+  .panel{padding:20px 24px 26px;margin:14px 0}
+  .panel>h2{margin:0 0 14px;font-size:15px;font-weight:600}
+  .dark{background:#1e282e;color:#e3e9ec;--txt:#e3e9ec;--mut:#98a9b3;--line:#34454e;--card:#1e282e;--ac:#57c8f2}
+  .light{background:#ffffff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:18px}
+  .card{border:1px solid rgba(128,140,150,.35);border-radius:8px;padding:14px 16px 12px;min-width:0}
+  .card h3{margin:0 0 2px;font-size:14px;font-weight:600}.card p{margin:0 0 10px;font-size:12.5px;opacity:.75}
+  .wide{grid-column:1/-1}
+  pre#perf{margin:0 24px 30px;padding:12px 14px;background:#fff;border:1px solid #cfd6da;border-radius:8px;font-size:12.5px;white-space:pre-wrap}
+  @media (max-width:520px){.panel{padding:16px}header{padding:16px 16px 4px}pre#perf{margin:0 16px 24px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>LChart demo</h1>
+  <p>Hover to read values, drag across a plot to zoom, double-click to reset. Legend: click to show or hide a series, Shift+click to show only that series. Tab to a plot and use the arrow keys.</p>
+</header>
+<section class="panel dark" id="dark"><h2>Dark theme (#1e282e, app tokens)</h2><div class="grid"></div></section>
+<section class="panel light" id="light"><h2>Light theme (white, detected)</h2><div class="grid"></div></section>
+<pre id="perf">Measuring…</pre>
+<script src="chart.js"></script>
+<script>
+'use strict';
+// Deterministic pseudo-random numbers so screenshots are reproducible.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const NOW = new Date(2026, 11, 4, 22, 0, 0).getTime();
+const H = 36e5, DAY = 864e5;
+
+// 1. Objects by type, hourly for 7 days (stacked, like "Top Objects Growth Trend").
+function objects() {
+  const types = [['Datastore', 1], ['vCenter', 1], ['VCF Domain', 1], ['vSphere Distributed Switch', 1], ['Host System', 6],
+    ['Virtual Machine', 12], ['vSphere Distributed Port Group', 7], ['VMware Cloud Foundation', 1], ['Datacenter', 1], ['Cluster Compute Resource', 1]];
+  const t0 = NOW - 7 * DAY;
+  return types.map(([name, base], i) => ({ name, data: Array.from({ length: 7 * 24 + 1 }, (_, k) => {
+    const t = t0 + k * H; let v = base;
+    if (name === 'Virtual Machine') v = base + (k > 60 ? 1 : 0) + (k > 120 ? 1 : 0) - (k === 140 ? 3 : 0);
+    if (name === 'Host System' && k > 70) v = 7;
+    if (name === 'vSphere Distributed Port Group' && k > 100) v = 8 - (k === 140 ? 1 : 0);
+    return [t, v];
+  }) }));
+}
+// 3. ESX hosts, CPU ready (ms), 20-second samples over 2 hours with collection gaps.
+function esx() {
+  const t0 = NOW - 2 * H, n = 360;
+  return ['esx-a.example.com', 'esx-b.example.com', 'esx-c.example.com'].map((name, i) => ({ name, data: Array.from({ length: n }, (_, k) => {
+    const gap = (i === 0 && k > 120 && k < 150) || (i === 1 && k > 250 && k < 262) || (i === 2 && k > 40 && k < 46);
+    const v = 40 + i * 55 + 30 * Math.sin(k / (18 + i * 7)) + rnd() * 25 + (k > 200 && k < 230 && i === 2 ? 120 : 0);
+    return [t0 + k * 2e4, gap ? null : Math.max(0, +v.toFixed(1))];
+  }) }));
+}
+// 5. Metric charts, 5-minute samples for one day.
+function metric(base, spread, spikes) {
+  const t0 = NOW - 22 * H; seed = 11 + base;
+  return Array.from({ length: 22 * 12 }, (_, k) => {
+    let v = base + (rnd() - 0.5) * spread + Math.sin(k / 9) * spread * 0.3;
+    if (spikes && rnd() > 0.965) v += spread * (2 + rnd() * 4);
+    return [t0 + k * 3e5, +Math.max(0.2, v).toFixed(3)];
+  });
+}
+
+function card(grid, title, sub, wide) {
+  const c = document.createElement('div'); c.className = 'card' + (wide ? ' wide' : '');
+  c.innerHTML = `<h3>${title}</h3><p>${sub}</p>`; grid.appendChild(c);
+  const host = document.createElement('div'); c.appendChild(host); return host;
+}
+
+const live = [];
+for (const id of ['dark', 'light']) {
+  const grid = document.querySelector(`#${id} .grid`);
+  window[id] = {};
+  window[id].stacked = LChart.create(card(grid, 'Top objects growth trend', 'Stacked area, objects by type, hourly for 7 days'),
+    { mode: 'stacked', series: objects(), y: { format: v => String(Math.round(v)) }, height: 260, title: 'Top objects growth trend' });
+
+  // 2. Live DPDK core usage: seeded with 2 minutes of history, then a new sample every 2 s.
+  const cores = ['fp-eth0 core 1', 'fp-eth0 core 2', 'fp-eth1 core 3', 'fp-eth1 core 4'];
+  const hist = cores.map(() => []); let t = Math.floor(Date.now() / 2000) * 2000 - 120e3;
+  const sample = (k, i) => Math.min(100, Math.max(0, 35 + i * 14 + 18 * Math.sin((t / 2000 + i * 9) / 7) + rnd() * 9));
+  for (; t <= Math.floor(Date.now() / 2000) * 2000; t += 2000) cores.forEach((_, i) => hist[i].push([t, +sample(0, i).toFixed(1)]));
+  const dp = LChart.create(card(grid, 'DPDK core usage (live)', 'Line, 2-second samples, 120-second window, thresholds at 70% and 90%'), {
+    mode: 'line', live: true, window: 120, series: cores.map((name, i) => ({ name, data: hist[i] })), height: 240,
+    y: { unit: '%', min: 0, max: 100 }, title: 'DPDK core usage',
+    thresholds: [{ value: 70, label: 'Warning 70%', color: 'warning' }, { value: 90, label: 'Critical 90%', color: 'critical' }],
+  });
+  live.push(dp); window[id].live = dp;
+
+  window[id].esx = LChart.create(card(grid, 'ESX CPU ready', 'Area, three hosts, 20-second samples with collection gaps (null values)'),
+    { mode: 'area', series: esx(), y: { unit: 'ms' }, height: 240, title: 'ESX CPU ready' });
+
+  window[id].empty = LChart.create(card(grid, 'Empty state', 'No samples yet'),
+    { mode: 'line', series: [], height: 240, empty: 'No samples yet. Start a collection to see values here.', title: 'NUMA moves' });
+
+  // 5. VCF Operations style metric stack: header, right-hand y ticks, vertical grid, peak/min markers,
+  //    12-hour clock, shared time axis and synchronised crosshair.
+  const host = card(grid, 'Metric charts (stacked, shared time axis)', 'Header with object link and tools, right y ticks, peak and minimum markers; the crosshair follows across both charts', true);
+  const metricOpts = { mode: 'line', yAxis: 'right', vgrid: true, minmax: true, clock: 12, height: 200, y: { unit: '%' },
+    onClose: c => { c.element.closest('.lc-cell').style.display = 'none'; } };
+  window[id].metrics = LChart.stack(host, [
+    { header: { object: 'demo-cluster-01', metric: 'CPU|Capacity Usage (%)' }, series: [{ name: 'CPU|Capacity Usage (%)', data: metric(11, 3, true) }] },
+    { header: { object: 'demo-cluster-01', metric: 'CPU|Contention (%)' }, series: [{ name: 'CPU|Contention (%)', data: metric(0.8, 0.6, true) }] },
+  ], metricOpts);
+}
+// Live updates for both themes.
+setInterval(() => {
+  const t = Math.floor(Date.now() / 2000) * 2000;
+  for (const [i, c] of live.entries()) c.append(t, [0, 1, 2, 3].map(k => +Math.min(100, Math.max(0, 35 + k * 14 + 18 * Math.sin((t / 2000 + k * 9) / 7) + rnd() * 9)).toFixed(1)));
+}, 2000);
+
+// Performance: 5 series x 3,600 points (1 h of 1-second samples), line and stacked.
+requestAnimationFrame(() => setTimeout(() => {
+  const host = card(document.querySelector('#light .grid'), 'Performance check', '5 series × 3,600 points', true);
+  const big = Array.from({ length: 5 }, (_, i) => ({ name: 'series ' + (i + 1), data: Array.from({ length: 3600 }, (_, k) => [NOW - 36e5 + k * 1e3, 20 + i * 10 + 8 * Math.sin(k / (40 + i * 9)) + rnd() * 6]) }));
+  const out = [];
+  for (const mode of ['line', 'area', 'stacked']) {
+    const c = LChart.create(host, { mode, series: big, height: 260, y: { unit: '%' } });
+    const W = host.clientWidth, base = [], hover = [];
+    for (let k = 0; k < 30; k++) base.push(c._drawBase());
+    for (let k = 0; k < 300; k++) { const x = 60 + (k * 7) % (W - 120); const t0 = performance.now(); c._hoverAt(x, 120); hover.push(performance.now() - t0); }
+    const st = a => { a.sort((p, q) => p - q); return `median ${a[a.length >> 1].toFixed(2)} ms, p95 ${a[Math.floor(a.length * 0.95)].toFixed(2)} ms, max ${a[a.length - 1].toFixed(2)} ms`; };
+    out.push(`${mode.padEnd(8)} hover redraw (overlay + tooltip): ${st(hover)}\n${''.padEnd(8)} full redraw (all 18,000 points): ${st(base)}`);
+    if (mode !== 'stacked') c.destroy(); else window.perfChart = c;
+  }
+  document.getElementById('perf').textContent = `Performance, 5 series × 3,600 points, plot ${host.clientWidth}px wide, devicePixelRatio ${devicePixelRatio}\n` + out.join('\n');
+  window.perfDone = true;
+}, 50));
+</script>
+</body>
+</html>

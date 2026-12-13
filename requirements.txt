@@ -1,0 +1,24 @@
+aiohttp==3.14.5
+paramiko==5.1.0
+cryptography==51.0.1      # 51.0.0 부터 OpenSSL 4.1.1 내장(4.0.3 의 2026-11 · 12 공개 수정 포함, CVE-2026-120667 등)
+requests==2.34.2
+# 외부 인증(LDAP · Active Directory): 순수 파이썬 휠(py3-none-any), PyPI 공식 배포본. sha256은 deploy/wheels.sha256 에 고정하고 tools/fetch_wheels.sh 가 받은 뒤 대조한다
+ldap3==2.9.1
+pyasn1==0.6.5
+# 간접 의존 패키지도 판을 고정한다(빌드 때마다 다른 판이 들어오지 않게 · 알려진 취약점이 없는 판). 2026-12 OSV 조회 기준
+urllib3==2.8.0
+idna==3.22
+certifi==2026.11.20
+multidict==7.2.1
+pynacl==1.6.2
+charset-normalizer==3.5.3
+yarl==1.25.1
+propcache==0.5.4
+frozenlist==1.8.0
+aiosignal==1.4.0
+attrs==26.1.0
+aiohappyeyeballs==2.7.1
+bcrypt==5.1.0
+invoke==3.0.3
+cffi==2.1.1
+pycparser==3.12

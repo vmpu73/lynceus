@@ -1,0 +1,10 @@
+// Lynceus: the service user nts may start and stop the voice input runtime unit only.
+// Installed to /etc/polkit-1/rules.d/ by deploy/runtime-setup.sh. Nothing else is allowed.
+// app/voice.py Runtime uses only "start" and "stop" (a model change stops the unit; the next recording starts it).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "nts" &&
+        action.lookup("unit") == "lynceus-voice.service" &&
+        ["start", "stop"].indexOf(action.lookup("verb")) >= 0) {
+        return polkit.Result.YES;
+    }
+});

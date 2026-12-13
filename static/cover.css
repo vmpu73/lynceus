@@ -1,0 +1,8 @@
+/* 개체 범위 넓히기(cover-n1): 탭 바로가기 줄 · TEP MTU 클러스터 칸 · 행렬 그림. 색은 토큰만 */
+.cvbar{gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.cvbar>.mut{flex:1 1 220px}
+.tclw{margin:8px 0 4px}.tclw>summary{cursor:pointer;font-weight:600}
+.tcl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.tcl select{max-width:320px}
+.tcll{font-weight:600;min-width:150px}
+.mxc{fill:var(--soft);stroke:var(--line);stroke-width:1}.mxf{stroke:none}.mxh{font-size:11px}
+.cvlt{margin-top:14px}

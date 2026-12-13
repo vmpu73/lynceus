@@ -1,0 +1,11 @@
+[Unit]
+Description=Lynceus OS hardening check report (read-only, for Settings > Security status)
+After=nts-firstboot.service network-online.target auditd.service ufw.service
+
+[Service]
+Type=oneshot
+StateDirectory=lynceus-hardening
+StateDirectoryMode=0755
+UMask=0022
+# 읽기 전용 점검(deploy/hardening-check.sh)을 root 로 돌려 결과를 남긴다. 실패 항목이 있어도(종료 코드 1) 보고서는 그대로 쓴다
+ExecStart=/bin/sh -c '/usr/local/sbin/lynceus-hardening-check > /var/lib/lynceus-hardening/report.tmp 2>&1; echo "== exit $?" >> /var/lib/lynceus-hardening/report.tmp; chmod 0644 /var/lib/lynceus-hardening/report.tmp; mv -f /var/lib/lynceus-hardening/report.tmp /var/lib/lynceus-hardening/report.txt'

@@ -1,0 +1,6 @@
+Name: Lynceus: lock an account after repeated failed logins (pam_faillock)
+Default: yes
+Priority: 0
+Auth-Type: Primary
+Auth:
+	[default=die]	pam_faillock.so authfail

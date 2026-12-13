@@ -1,0 +1,27 @@
+#!/bin/sh
+# Lynceus: warnings in the login message (MOTD). Installed as /etc/update-motd.d/60-lynceus-status by deploy/os-hardening.sh.
+# pam_motd runs it as root at every SSH and console login. It only reads; it prints nothing when everything is in order.
+#   - time: no NTP server given at deployment (OVF property ntp, written by deploy/nts-firstboot to
+#     /etc/systemd/timesyncd.conf.d/nts.conf) or the clock is not synchronized. Audit records carry the appliance clock.
+#   - initial passwords: root or ntsadmin still uses the password given at deployment. That value stays readable in the
+#     vApp properties of the VM in vCenter until it is changed here and cleared there.
+F=/etc/systemd/timesyncd.conf.d/nts.conf
+SRV=$(sed -n 's/^[[:space:]]*NTP=//p' "$F" 2>/dev/null | tr -d '[:space:]')
+SYNC=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)
+if [ -f "$F" ] && [ -z "$SRV" ]; then
+  echo ""
+  echo " WARNING: no NTP server is configured. The clock (and every audit record) is not synchronized."
+  echo "          Set NTP servers: sudo nano $F (NTP=<server> <server>), then: sudo systemctl restart systemd-timesyncd"
+elif [ "$SYNC" = no ]; then
+  echo ""
+  echo " WARNING: the clock is not synchronized with the NTP server(s) ${SRV:-configured}. Check: timedatectl timesync-status"
+fi
+if [ -r /etc/shadow ]; then
+  INIT=$(awk -F: '($1 == "root" || $1 == "ntsadmin") && $3 == "0" && $2 !~ /^[!*]/ {printf "%s ", $1}' /etc/shadow)
+  if [ -n "$INIT" ]; then
+    echo ""
+    echo " WARNING: still using the password set at deployment: $INIT"
+    echo "          Change it (root: log in on the VM console), then clear the password values in the vApp properties of this VM in vCenter."
+  fi
+fi
+exit 0

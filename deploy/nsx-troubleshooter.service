@@ -1,0 +1,41 @@
+[Unit]
+Description=Lynceus Real-time Network Diagnostics
+After=network-online.target nts-firstboot.service
+Wants=network-online.target
+Requires=nts-firstboot.service
+[Service]
+User=nts
+Environment=NT_DATA=/var/lib/nsx-troubleshooter NT_PORT=443
+Environment=NT_APPLIANCE=1
+# Key separation: the key that decrypts saved device passwords lives on the OS disk, outside the data folder, so a copy of the
+# data folder (backup, data disk snapshot) cannot decrypt them. install.sh / upgrade.sh create the folder (nts, 0700); app/store.py moves an old key here
+Environment=NT_KEYFILE=/etc/nsx-troubleshooter/secret.key
+# glibc: fewer malloc arenas for a process with many threads (less fragmentation, lower RSS). Only an allocator tuning, no function depends on it
+Environment=MALLOC_ARENA_MAX=2
+# Edge Failover analysis: planned for a later update. Off in 1.0.0.0; app/edgefo.py also defaults to off
+Environment=NT_FEATURE_EDGEFO=0
+ExecStart=/opt/nsx-troubleshooter/venv/bin/python /opt/nsx-troubleshooter/app/server.py
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/nsx-troubleshooter
+ReadWritePaths=-/etc/nsx-troubleshooter
+# Extra kernel hardening (RestrictNamespaces, ProtectKernel*, RestrictAddressFamilies ...) is a separate drop-in,
+# nsx-troubleshooter.service.d/60-lynceus-hardening.conf (deploy/60-lynceus-hardening.conf). install.sh (new OVA) puts it in;
+# upgrade.sh only refreshes it where it already exists, so a 1.x appliance keeps the 1.x protection level shown above,
+# which ran in production. See that file for what each line affects and how to remove it if a function stops working.
+UMask=0077
+# No core dump: a crash dump would hold decrypted device passwords from memory (the kernel also refuses ptrace from other processes, kernel.yama.ptrace_scope = 2)
+LimitCORE=0
+# Connection exhaustion: the app caps connections per address and in total (app/server.py CONN_PER_IP / CONN_MAX); the file limit stays above that
+LimitNOFILE=65536
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+MemoryMax=80%
+[Install]
+WantedBy=multi-user.target

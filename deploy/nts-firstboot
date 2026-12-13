@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""OVF 속성을 읽어 네트워크 · 시간 · 암호를 설정한다. 전원을 켤 때마다 실행하고, 암호는 처음 한 번만 적용한다.
+root 로 실행된다. 앱 사용자 nts 가 쓸 수 있는 데이터 폴더(STATE)에는 root 판단에 쓰는 표식을 두지 않고, 심볼릭 링크를 따라가지 않는다:
+- 초기화 표식(.initialized): root 전용 폴더 ROOTST(0700)
+- AI 구성 표식: /etc/lynceus-ai.deploy(root 소유, 0644. 앱은 읽기만 한다)"""
+import ipaddress, os, re, stat, subprocess, sys, xml.etree.ElementTree as ET
+STATE = '/var/lib/nsx-troubleshooter'        # 앱 데이터(소유 nts)
+ROOTST = '/var/lib/lynceus-firstboot'        # 이 스크립트 전용 상태(소유 root, 0700)
+AI_MARK = '/etc/lynceus-ai.deploy'           # AI 구성으로 배포했다는 표식(app/ff.py ai_deploy 가 읽는다)
+CONSOLE = '/dev/console'
+
+
+def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
+
+
+def log(m):
+    """journal(표준 출력)과 콘솔 모두에 남긴다. 콘솔을 쓸 수 없어도 실패하지 않는다"""
+    print('Lynceus: %s' % m, flush=True)
+    try:
+        with open(CONSOLE, 'w') as c: c.write('\nLynceus: %s\n' % m)
+    except OSError: pass
+
+
+ISSUE = '/etc/issue'                         # 콘솔 로그인 프롬프트 위에 보이는 안내(agetty)
+ISSUE_ORIG = '/etc/issue.lynceus-orig'       # 첫 부팅이 멈췄을 때 원래 /etc/issue 를 보관한다. 성공하면 되돌리고 지운다
+
+
+def _agetty_reload():
+    try: subprocess.run(['agetty', '--reload'], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError): pass
+
+
+def _write_nofollow(p, data):
+    tmp = p + '.tmp'; _unlink_nofollow(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    try: os.write(fd, data); os.fchmod(fd, 0o644)
+    finally: os.close(fd)
+    os.replace(tmp, p)
+
+
+def issue_note(m, issue=None, orig=None):
+    """멈춘 이유를 /etc/issue 에도 적어 콘솔 로그인 프롬프트 위에 남긴다(콘솔 메시지는 화면이 넘어가면 사라진다).
+    원래 /etc/issue 는 처음 한 번만 보관한다. 어떤 경우에도 예외를 내지 않는다"""
+    issue = issue or ISSUE; orig = orig or ISSUE_ORIG
+    try:
+        if not os.path.lexists(orig):
+            base = open(issue, 'rb').read() if _is_regular(issue) else b''
+            _write_nofollow(orig, base)
+        base = open(orig, 'rb').read() if _is_regular(orig) else b''
+        note = ('Lynceus first boot stopped: %s\n\n' % m).replace('\\', '\\\\')      # agetty 가 \ 를 이스케이프로 읽지 않게
+        _write_nofollow(issue, base.rstrip(b'\n') + b'\n\n' + note.encode())
+        _agetty_reload()
+    except OSError: pass
+
+
+def issue_restore(issue=None, orig=None):
+    """첫 부팅이 끝까지 성공하면 보관해 둔 원래 /etc/issue 로 되돌린다. 보관본이 없으면 아무것도 하지 않는다"""
+    issue = issue or ISSUE; orig = orig or ISSUE_ORIG
+    try:
+        if _is_regular(orig): os.replace(orig, issue); _agetty_reload()
+    except OSError: pass
+
+
+def fail(m): log(m); issue_note(m); sys.exit(m)
+
+
+def grow_disk(disk='/dev/sda', part='1'):
+    """디스크를 키웠으면 파티션 · 파일 시스템을 늘린다. 어떤 경우에도 예외를 내지 않는다
+    (nsx-troubleshooter.service 가 Requires=nts-firstboot.service 이므로 여기서 실패하면 웹 서비스가 시작되지 않는다).
+    growpart 종료 코드: 0 = 늘림, 1 = NOCHANGE(이미 최대) 또는 오류, 2 = 오류. NOCHANGE 는 조용히 넘어간다"""
+    try:
+        r = subprocess.run(['growpart', disk, part], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        log('disk was not grown: growpart is not available (%s)' % e); return 'error'
+    out = ((r.stdout or '') + (r.stderr or '')).strip()
+    if r.returncode != 0:
+        if 'NOCHANGE' in out: return 'nochange'
+        log('disk was not grown: growpart %s %s failed (exit %d): %s' % (disk, part, r.returncode, out[-400:])); return 'error'
+    try:
+        subprocess.run(['resize2fs', disk + part], check=True, capture_output=True, text=True, timeout=600)
+    except subprocess.CalledProcessError as e:
+        log('partition grown but resize2fs %s%s failed (exit %d): %s' % (disk, part, e.returncode, ((e.stderr or '') + (e.stdout or '')).strip()[-400:])); return 'error'
+    except (OSError, subprocess.SubprocessError) as e:
+        log('partition grown but resize2fs %s%s failed: %s' % (disk, part, e)); return 'error'
+    log('data disk grown (%s)' % out.splitlines()[-1] if out else 'data disk grown'); return 'grown'
+
+
+def root_disk():
+    """루트 파일 시스템의 (디스크, 파티션 번호). 클라우드 이미지 구조(/dev/sda1 같은 일반 파티션)만 늘린다.
+    LVM · 알 수 없는 구조면 None(로그만 남기고 늘리지 않는다)"""
+    try: src = subprocess.run(['findmnt', '-n', '-o', 'SOURCE', '/'], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError): src = ''
+    m = re.match(r'^(/dev/(?:sd[a-z]+|vd[a-z]+|xvd[a-z]+))(\d+)$', src) or re.match(r'^(/dev/nvme\d+n\d+)p(\d+)$', src)
+    if m: return m.group(1), m.group(2)
+    log('disk was not grown automatically: the root file system is on %s (not a plain partition such as /dev/sda1). Grow it by hand' % (src or 'an unknown device'))
+    return None
+
+
+# ── 데이터 디스크(두 번째 VMDK) ──────────────────────────────────────────────────────────────────────────────
+# OVA 는 디스크 두 개다: OS 디스크(고정) + 데이터 디스크(앱 데이터 STATE 에 붙는다, 배포 뒤 키울 수 있다). 부팅 때마다:
+#   1) 이름표 lynceus-data 인 ext4 디스크가 있으면 STATE 에 붙이고(fstab, UUID) 디스크를 키웠으면 파일 시스템을 늘린다(resize2fs, 붙인 채로)
+#   2) 없고 비어 있는 디스크(파티션 · 파일 시스템 없음, DATA_MIN_GB 이상)가 정확히 하나면 포맷하고, 지금 STATE 의 데이터를 복사 · 대조한 뒤 붙인다.
+#      옮기기 전 사본은 STATE.pre-datadisk 에 남긴다(지우지 않는다. 확인한 뒤 관리자가 지운다)
+#   3) 둘 다 아니면(1.0.0.x 에서 올린 단일 디스크 VM) 그대로 OS 디스크에서 동작하고, 데이터 디스크를 더하라고 알린다
+# 결과는 DATA_STATUS(/etc, 0644)에 남긴다: 앱(nts)이 읽어 화면에 알린다. 어떤 디스크도 파티션 · 파일 시스템 · 이름표가 있으면 건드리지 않는다
+DATA_LABEL = 'lynceus-data'
+DATA_MIN_GB = 20                              # app/ff.py DATA_MIN_GB 와 같다
+DATA_STATUS = '/etc/lynceus-datadisk.json'
+FSTAB = '/etc/fstab'
+
+
+def data_plan(devs, root_dev, min_gb=DATA_MIN_GB):
+    """lsblk -J 의 blockdevices 목록 → 할 일. 순수 함수(시험 대상).
+    돌려주는 값: {'do': 'mount'|'format'|'none'|'ambiguous', 'dev': 경로, 'why': 이유}"""
+    cand, blank, other = [], [], []
+    for d in devs or []:
+        if d.get('type') != 'disk' or d.get('rm') in (True, '1', 1) or d.get('ro') in (True, '1', 1): continue
+        path = d.get('path') or ('/dev/' + d.get('name', ''))
+        if path == root_dev or d.get('mountpoint') == '/' or any(k.get('mountpoint') == '/' for k in d.get('children') or []): continue
+        kids = d.get('children') or []
+        if d.get('label') == DATA_LABEL and d.get('fstype') == 'ext4' and not kids: cand.append(path); continue
+        if not kids and not d.get('fstype') and not d.get('label') and not d.get('pttype') and not d.get('partlabel') and int(d.get('size') or 0) >= min_gb << 30: blank.append(path); continue      # 파티션 표만 있는 디스크(pttype)도 고객이 준비한 디스크일 수 있어 지우지 않는다
+        other.append(path)
+    if len(cand) == 1: return {'do': 'mount', 'dev': cand[0], 'why': 'data disk found'}
+    if len(cand) > 1: return {'do': 'ambiguous', 'dev': '', 'why': 'more than one disk is labelled %s: %s. Detach the extra one' % (DATA_LABEL, ', '.join(cand))}
+    if len(blank) == 1: return {'do': 'format', 'dev': blank[0], 'why': 'new empty disk'}
+    if len(blank) > 1: return {'do': 'ambiguous', 'dev': '', 'why': 'more than one empty disk: %s. Leave only the data disk attached and restart' % ', '.join(blank)}
+    return {'do': 'none', 'dev': '', 'why': 'no data disk' + (' (disks with other content are left alone: %s)' % ', '.join(other) if other else '')}
+
+
+def fstab_with(text, uuid, path):
+    """fstab 내용에서 path 에 붙는 줄을 빼고 데이터 디스크 줄을 하나 넣는다(nofail: 디스크가 없어도 부팅은 된다 — 앱 시작은 data_disk 가 막는다)"""
+    keep = [l for l in (text or '').splitlines() if not (len(l.split()) >= 2 and not l.lstrip().startswith('#') and l.split()[1] == path)]
+    return '\n'.join(keep + ['UUID=%s %s ext4 defaults,nofail,x-systemd.device-timeout=30s 0 2' % (uuid, path)]) + '\n'
+
+
+def fstab_dev(text, path):
+    """fstab 에서 path 에 붙는 장치(UUID=… 등). 없으면 ''"""
+    for l in (text or '').splitlines():
+        w = l.split()
+        if len(w) >= 2 and not l.lstrip().startswith('#') and w[1] == path: return w[0]
+    return ''
+
+
+def tree_sum(p):
+    """복사 대조용 목록: 경로마다 (종류, 권한, 소유자, 그룹, 크기, 수정 시각, 내용 SHA-256 또는 링크 대상). 디렉터리만 있는 경로 · 빈 파일 · 링크도 센다.
+    cp -a 는 권한 · 소유자 · 시각을 그대로 옮기므로 두 목록이 한 글자라도 다르면 복사가 틀린 것이다(rsync -a -c --dry-run 수준)"""
+    import hashlib
+    out = {}
+    for a, ds, fs in os.walk(p):
+        for f in ds + fs:
+            q = os.path.join(a, f); r = os.path.relpath(q, p)
+            try: st = os.lstat(q)
+            except OSError as e: out[r] = ('err', e.errno); continue
+            m = stat.S_IFMT(st.st_mode); c = ''
+            if stat.S_ISREG(st.st_mode):
+                h = hashlib.sha256()
+                with open(q, 'rb') as fh:
+                    for blk in iter(lambda: fh.read(1 << 20), b''): h.update(blk)
+                c = h.hexdigest()
+            elif stat.S_ISLNK(st.st_mode): c = os.readlink(q)
+            out[r] = (m, stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, st.st_size if stat.S_ISREG(st.st_mode) else 0, st.st_mtime_ns if not stat.S_ISDIR(st.st_mode) else 0, c)
+    return out
+
+
+def mkfs_sum(dst, a):
+    """새로 포맷한 데이터 디스크(dst)의 대조 목록. mkfs.ext4 가 만드는 최상위 빈 lost+found 는 원본(a)에 없을 때만 뺀다.
+    빼지 않으면 cp -a 사본이 원본과 같아도 항상 '1 of N paths differ (lost+found)' 로 실패해 데이터가 OS 디스크에 남는다. 안에 무엇이 있으면 그대로 차이로 잡는다"""
+    b = tree_sum(dst)
+    if 'lost+found' not in a and b.get('lost+found', (0,))[0] == stat.S_IFDIR and not any(k.startswith('lost+found' + os.sep) for k in b): b.pop('lost+found')
+    return b
+
+
+def tree_diff(a, b):
+    """두 목록의 차이 — 처음 몇 개만(오류 문구용)"""
+    ks = sorted(set(a) | set(b)); d = [k for k in ks if a.get(k) != b.get(k)]
+    return len(d), d[:3]
+
+
+def _status(d):
+    try:
+        import json
+        _write_nofollow(DATA_STATUS, json.dumps(d).encode())
+    except OSError: pass
+
+
+def rescan(base='/sys/class/block'):
+    """키운 VMDK 를 커널이 다시 읽게 한다(재부팅 없이 키운 경우). 없는 환경에서는 아무것도 하지 않는다"""
+    try: names = os.listdir(base)
+    except OSError: return
+    for n in names:
+        r = '%s/%s/device/rescan' % (base, n)
+        if os.path.exists(r):
+            try:
+                with open(r, 'w') as f: f.write('1')
+            except OSError: pass
+
+
+def _run(*a, timeout=600):
+    return subprocess.run(list(a), check=True, capture_output=True, text=True, timeout=timeout).stdout
+
+
+def data_disk(state=None):
+    """데이터 디스크를 찾아 붙이고 키운다(위 설명). 디스크가 이미 붙어 있으면 늘리기만 한다.
+    돌려주는 값: 'mounted' | 'grown' | 'formatted' | 'single' | 'error'. 데이터 디스크가 fstab 에 있는데 붙지 않으면 멈춘다(빈 폴더로 앱이 새로 시작하지 않게)"""
+    import json
+    state = state or STATE
+    try: fst = open(FSTAB).read()
+    except OSError: fst = ''
+    try:
+        rescan()
+        j = json.loads(_run('lsblk', '-J', '-b', '-o', 'NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,RM,RO,MOUNTPOINT,PTTYPE,PARTLABEL', timeout=30))
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        if fstab_dev(fst, state) and not os.path.ismount(state): fail('the data disk is listed in /etc/fstab but could not be checked (%s). Check that the data disk is attached' % type(e).__name__)
+        log('data disk not checked: %s' % type(e).__name__); return 'error'
+    devs = j.get('blockdevices') or []; by = {d.get('path'): d for d in devs}
+    pl = data_plan(devs, '')      # OS 디스크는 파티션 · 파일 시스템이 있어 후보가 되지 않는다(/ 가 붙은 디스크도 뺀다)
+    if pl['do'] == 'ambiguous':
+        _status({'state': 'ambiguous', 'msg': pl['why']}); log('data disk: ' + pl['why'])
+        if fstab_dev(fst, state) and not os.path.ismount(state): fail('data disk: ' + pl['why'])
+        return 'error'
+    if pl['do'] == 'none':
+        if fstab_dev(fst, state) and not os.path.ismount(state):
+            fail('the data disk (%s in /etc/fstab) is missing. Attach the data disk again and restart; the application data is on it' % fstab_dev(fst, state))
+        _status({'state': 'single', 'msg': 'The data is on the operating system disk. Add a second disk for the data and restart'})
+        log('no data disk: the data stays on the operating system disk. Add a second disk (VM › Edit Settings › Add hard disk, %d GB or more) and restart to move the data to it' % DATA_MIN_GB)
+        return 'single'
+    dev = pl['dev']
+    if pl['do'] == 'format':
+        tmp = state + '.datadisk-new'; mnt = False
+        try:
+            _run('mkfs.ext4', '-q', '-F', '-L', DATA_LABEL, '-m', '1', dev)
+            uuid = _run('blkid', '-s', 'UUID', '-o', 'value', dev, timeout=30).strip()
+            if not uuid: raise RuntimeError('no UUID on the new file system')
+            os.makedirs(tmp, 0o700, exist_ok=True); _run('mount', dev, tmp); mnt = True
+            if os.path.isdir(state) and not os.path.ismount(state):
+                _run('cp', '-a', state + '/.', tmp + '/', timeout=3600)
+                a = tree_sum(state); b = mkfs_sum(tmp, a)
+                if a != b:
+                    nd, ex = tree_diff(a, b)
+                    raise RuntimeError('the copy does not match (%d of %d paths differ, for example %s)' % (nd, len(a), ', '.join(ex)))
+                st = os.stat(state); os.chown(tmp, st.st_uid, st.st_gid)
+            os.chmod(tmp, 0o700)
+            _run('umount', tmp); mnt = False; os.rmdir(tmp)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+            # 옮기지 못했다: 디스크를 다시 빈 상태로(다음 부팅에 반쯤 복사된 디스크를 데이터 디스크로 붙이지 않게) 두고 OS 디스크에서 계속한다
+            if mnt: subprocess.run(['umount', tmp], capture_output=True, timeout=120)
+            subprocess.run(['wipefs', '-a', dev], capture_output=True, timeout=120)
+            try: os.rmdir(tmp)
+            except OSError: pass
+            m = 'The data could not be moved to the new data disk %s (%s). The data stays on the operating system disk' % (dev, e if isinstance(e, RuntimeError) else type(e).__name__)
+            _status({'state': 'error', 'dev': dev, 'msg': m}); log(m); return 'error'
+        old = state + '.pre-datadisk'
+        if os.path.isdir(state) and not os.path.ismount(state):
+            if os.path.lexists(old): old = old + '-%d' % int(__import__('time').time())
+            st = os.stat(state); os.rename(state, old); os.mkdir(state, 0o700); os.chown(state, st.st_uid, st.st_gid)
+        _write_nofollow(FSTAB, fstab_with(fst, uuid, state).encode())
+        _run('mount', state)
+        _status({'state': 'moved', 'dev': dev, 'old': old, 'msg': 'The data was moved to the data disk. The copy left on the operating system disk is %s; delete it after checking' % old})
+        log('data disk %s formatted and mounted at %s. The previous copy is in %s (delete it after checking: sudo rm -rf %s)' % (dev, state, old, old))
+        return 'formatted'
+    # mount: 이미 있는 데이터 디스크
+    uuid = (by.get(dev) or {}).get('uuid') or _run('blkid', '-s', 'UUID', '-o', 'value', dev, timeout=30).strip()
+    if fstab_dev(fst, state) != 'UUID=' + uuid: _write_nofollow(FSTAB, fstab_with(fst, uuid, state).encode())
+    if not os.path.ismount(state): os.makedirs(state, 0o700, exist_ok=True); _run('mount', state)
+    try:
+        r = subprocess.run(['resize2fs', dev], capture_output=True, text=True, timeout=600)
+        grown = r.returncode == 0 and 'Nothing to do' not in (r.stdout + r.stderr)
+        if r.returncode != 0: log('data disk resize2fs %s failed (exit %d): %s' % (dev, r.returncode, (r.stdout + r.stderr).strip()[-300:]))
+    except (OSError, subprocess.SubprocessError) as e: grown = False; log('data disk resize2fs failed: %s' % type(e).__name__)
+    _status({'state': 'ok', 'dev': dev, 'grown': grown})
+    if grown: log('data disk %s grown to the size of the virtual disk' % dev)
+    return 'grown' if grown else 'mounted'
+
+
+def root_state_dir(path=None):
+    """root 전용 상태 폴더를 만든다(0700). 심볼릭 링크이거나 폴더가 아니면 멈춘다(링크를 따라 chmod 하지 않는다)"""
+    path = path or ROOTST
+    try: os.mkdir(path, 0o700)
+    except FileExistsError: pass
+    st = os.lstat(path)
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode): fail('%s is not a directory; remove it and restart' % path)
+    if st.st_uid != 0 and os.geteuid() == 0: os.chown(path, 0, 0)
+    if stat.S_IMODE(st.st_mode) != 0o700: os.chmod(path, 0o700)      # lstat 로 실제 폴더임을 확인한 뒤
+    return path
+
+
+def _is_regular(p):
+    try: return stat.S_ISREG(os.lstat(p).st_mode)      # 심볼릭 링크는 False
+    except OSError: return False
+
+
+def _unlink_nofollow(p):
+    """파일 · 심볼릭 링크를 지운다(링크가 가리키는 대상은 건드리지 않는다). 폴더 등은 남기고 False"""
+    try:
+        if os.path.lexists(p) and not stat.S_ISDIR(os.lstat(p).st_mode): os.unlink(p); return True
+    except OSError: pass
+    return False
+
+
+def set_ai_marker(air, mark=None, state=None):
+    """AI 구성 표식을 root 소유 위치에 원자적으로 쓴다(O_NOFOLLOW + 임시 파일 + replace). 예전 <STATE>/ai.deploy 는 따라가지 않고 지운다"""
+    mark = mark or AI_MARK; state = state or STATE
+    if air:
+        tmp = mark + '.tmp'; _unlink_nofollow(tmp)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        try: os.write(fd, b'1\n'); os.fchmod(fd, 0o644)
+        finally: os.close(fd)
+        os.replace(tmp, mark)
+    else: _unlink_nofollow(mark)
+    _unlink_nofollow(os.path.join(state, 'ai.deploy'))      # 1.0.0.0 이전 초기판이 앱 데이터 폴더에 두던 표식
+
+
+def init_done_path(rootst=None, state=None):
+    """초기화 표식 경로. 업그레이드한 어플라이언스(예전 표식이 <STATE>/.initialized 에 있음)는 그 파일이 일반 파일일 때만 옮겨 적는다.
+    예전 표식은 지우지 않는다(되돌린 판의 nts-firstboot 가 다시 초기화하지 않도록)"""
+    rootst = root_state_dir(rootst); state = state or STATE
+    done = os.path.join(rootst, '.initialized'); old = os.path.join(state, '.initialized')
+    if not os.path.lexists(done) and _is_regular(old): mark_done(done)
+    return done
+
+
+def mark_done(done):
+    fd = os.open(done, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600); os.close(fd)
+
+
+PW_MIN, PW_CLASSES, PW_REPEAT = 10, 3, 3      # deploy/60-lynceus-pwquality.conf (minlen, minclass, maxrepeat), used when libpwquality is missing
+
+
+def pw_problem(pw, user):
+    """OS 암호가 어플라이언스 암호 정책(pam_pwquality, deploy/60-lynceus-pwquality.conf)을 만족하지 않으면 이유(영문 한 줄), 만족하면 None.
+    enforce_for_root 라서 root 가 부르는 chpasswd 도 정책을 적용한다: 맞지 않는 OVF 암호는 chpasswd 실패로 첫 부팅이 이름 없는 오류로 멈추므로
+    먼저 같은 규칙으로 보고 무엇이 문제인지 알려 준다. libpwquality 가 있으면 그것으로(설정 파일 · 사전 검사까지 같다), 없으면 같은 수치로 직접 본다.
+    이유 문장에는 암호 내용을 넣지 않는다"""
+    try:
+        import ctypes
+        lib = ctypes.CDLL('libpwquality.so.1')
+        vp = ctypes.c_void_p
+        lib.pwquality_default_settings.restype = vp
+        lib.pwquality_free_settings.argtypes = [vp]
+        lib.pwquality_read_config.argtypes = [vp, ctypes.c_char_p, ctypes.POINTER(vp)]
+        lib.pwquality_check.argtypes = [vp, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(vp)]
+        lib.pwquality_strerror.restype = ctypes.c_char_p
+        lib.pwquality_strerror.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, vp]
+        st = lib.pwquality_default_settings()
+        if not st: raise OSError('no settings')
+        try:
+            aux = vp()
+            if lib.pwquality_read_config(st, None, ctypes.byref(aux)) != 0: raise OSError('config')
+            aux = vp(); r = lib.pwquality_check(st, pw.encode(), None, user.encode(), ctypes.byref(aux))
+            if r >= 0: return None
+            buf = ctypes.create_string_buffer(512)
+            return (lib.pwquality_strerror(buf, 512, r, aux) or b'rejected by the password quality check').decode('utf-8', 'replace')
+        finally: lib.pwquality_free_settings(st)
+    except (OSError, AttributeError, ValueError): pass
+    if len(pw) < PW_MIN: return 'shorter than %d characters' % PW_MIN
+    cl = sum(1 for f in (str.islower, str.isupper, str.isdigit) if any(f(c) for c in pw)) + (1 if any(not c.isalnum() for c in pw) else 0)
+    if cl < PW_CLASSES: return 'uses fewer than %d of: lower case, upper case, digits, other characters' % PW_CLASSES
+    if re.search(r'(.)\1{%d,}' % PW_REPEAT, pw): return 'has the same character more than %d times in a row' % PW_REPEAT
+    if len(user) >= 3 and (user.lower() in pw.lower() or user.lower()[::-1] in pw.lower()): return 'contains the account name'
+    return None
+
+
+def main():
+    rd = root_disk()
+    if rd: grow_disk(*rd)
+    data_disk()      # 데이터 디스크를 붙이고 키운다 — 앱 데이터(STATE)에 무엇을 쓰기 전에(첫 부팅의 adduser 포함)
+    try: x = sh('vmtoolsd', '--cmd', 'info-get guestinfo.ovfEnv')
+    except subprocess.CalledProcessError:
+        # vCenter 밖에서 켠 경우(vSphere HA 재시작, ESX Host Client 전원 켜기)에는 vCenter가 OVF 속성을 넘기지 않는다.
+        # 이미 초기 구성을 마친 어플라이언스는 지금 네트워크 · 호스트 이름 · 암호를 그대로 쓰고 정상 기동한다(실측 2026-12-06: HA 재시작 뒤 Lynceus가 시작되지 않음)
+        if os.path.lexists(init_done_path()):
+            print('Lynceus: OVF properties are not available (the VM was powered on outside vCenter, for example by a vSphere HA restart). Keeping the current configuration', flush=True); return
+        fail('No OVF properties. Deploy the OVA from vCenter')
+    N = '{http://schemas.dmtf.org/ovf/environment/1}'
+    P = {e.get(N + 'key'): (e.get(N + 'value') or '').strip() for e in ET.fromstring(x).iter(N + 'Property')}
+    host = P.get('hostname') or 'nsx-troubleshooter'
+    # 배포 마법사에서 'AI assistant' 구성을 골랐는지: 숨은 OVF 속성 ai_reserve(AI 구성에서만 1, 그 밖에는 0). 크기 판정이 AI 예약분을 빼게 표시한다.
+    # 예전 표식(guestinfo.lynceus.ai_reserve, vmw:ExtraConfig)은 vCenter가 구성을 가리지 않고 모든 구성에 넣었으므로 읽지 않는다(실측 2026-12-06)
+    air = P.get('ai_reserve', '') == '1'
+    set_ai_marker(air)
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,62}', host): fail('Invalid hostname')
+    try: ns = [str(ipaddress.ip_address(v)) for v in re.split(r'[,\s]+', P.get('dns', '')) if v]
+    except ValueError: fail('Check dns (comma separated IP addresses, e.g. 10.0.0.53, 10.0.0.54)')
+    ntp = [v for v in re.split(r'[,\s]+', P.get('ntp', '')) if re.fullmatch(r'[A-Za-z0-9.:-]+', v)]
+    y = 'network:\n  version: 2\n  ethernets:\n    nic0:\n      match: {name: "en*"}\n'
+    if P.get('ip'):
+        try:
+            ip = ipaddress.ip_interface(P['ip']); gw = ipaddress.ip_address(P['gateway'])
+            if ip.network.prefixlen == 32 or gw not in ip.network: raise ValueError
+        except (ValueError, KeyError): fail('Check ip (e.g. 10.0.0.10/24) and gateway')
+        y += '      dhcp4: false\n      addresses: [%s]\n      routes: [{to: default, via: %s}]\n' % (ip, gw)
+    else: y += '      dhcp4: true\n'
+    if ns: y += '      nameservers: {addresses: [%s]}\n' % ', '.join(ns)
+    fd = os.open('/etc/netplan/50-nts.yaml', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600); os.write(fd, y.encode()); os.close(fd)
+    sh('netplan', 'apply'); sh('hostnamectl', 'set-hostname', host)
+    open('/etc/hosts', 'w').write('127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost\n' % host)
+    os.makedirs('/etc/systemd/timesyncd.conf.d', exist_ok=True); open('/etc/systemd/timesyncd.conf.d/nts.conf', 'w').write('[Time]\nNTP=%s\n' % ' '.join(ntp)); sh('systemctl', 'restart', 'systemd-timesyncd')
+    # NTP 가 비면 배포판 기본(인터넷의 FallbackNTP)만 시도한다: 인터넷 없는 곳에서는 사실상 동기화되지 않고 감사 기록 시각이 VM 시계 그대로다(D-08).
+    # 배포는 계속하고 콘솔과 로그인 안내(/etc/update-motd.d/60-lynceus-status, deploy/os-hardening.sh)에 경고를 남긴다
+    if not ntp: log('WARNING: no NTP server was given (OVF property ntp). The clock and the audit records are not synchronized. Set NTP in /etc/systemd/timesyncd.conf.d/nts.conf')
+    sh('timedatectl', 'set-timezone', 'Asia/Seoul')
+    done = init_done_path()
+    if not os.path.lexists(done):
+        w, o, rp = P.get('web_password', ''), P.get('os_password', ''), P.get('root_password', '')
+        if len(w) < 10 or len(o) < 10 or len(rp) < 10: fail('web_password, os_password and root_password must be 10 or more characters. Delete the VM and deploy again')
+        if '\n' in o + w + rp or ':' in o + rp: fail('os_password and root_password cannot contain a colon')
+        for name, user, pw in (('os_password', 'ntsadmin', o), ('root_password', 'root', rp)):
+            why = pw_problem(pw, user)
+            if why: fail('%s does not meet the OS password policy: %s. Use 10 or more characters with at least 3 of lower case, upper case, digits and other characters, no character more than 3 times in a row, not containing the account name or a dictionary word. Delete the VM and deploy again' % (name, why))
+        sh('chpasswd', input='ntsadmin:%s\n' % o); sh('usermod', '-U', 'ntsadmin')
+        # root: 배포 때 정한 암호로 VM 콘솔에서만 로그인(유지보수 · 복구용). SSH root 로그인은 꺼 둔다(seal.sh PermitRootLogin no) — vCenter와 같은 방식
+        sh('chpasswd', input='root:%s\n' % rp); sh('usermod', '-U', 'root'); sh('chage', '-d', '0', 'root')
+        sh('ssh-keygen', '-A')
+        # 자체 서명 기본 키(ssl-cert 패키지의 snakeoil): seal.sh 가 빌드 VM 의 것을 지운다. 패키지가 있으면 VM 마다 새로 만든다(실패해도 계속)
+        if not os.path.exists('/etc/ssl/private/ssl-cert-snakeoil.key') and os.path.exists('/usr/sbin/make-ssl-cert'):
+            subprocess.run(['make-ssl-cert', 'generate-default-snakeoil', '--force-overwrite'], capture_output=True, timeout=120)
+        sh('runuser', '-u', 'nts', '--', 'env', 'NT_DATA=' + STATE, 'NT_APPLIANCE=1', '/opt/nsx-troubleshooter/venv/bin/python', '/opt/nsx-troubleshooter/app/server.py', 'adduser', 'admin', 'admin', 'must', input=w + '\n')
+        sh('chage', '-d', '0', 'ntsadmin')      # OVF에 넣은 암호는 vCenter의 vApp 속성에 남으므로 첫 로그인에서 OS 암호도 바꾸게 한다
+        # 암호 사용 기간(CIS 5.4.1.x): seal.sh 가 출고 이미지를 '만료 없음'으로 되돌리므로 여기서 정책 값을 넣는다(deploy/os-hardening.sh 와 같은 값)
+        for u in ('ntsadmin', 'root'): sh('chage', '-m', '1', '-M', '90', '-W', '7', u)
+        mark_done(done)
+
+
+def run():
+    """main() 을 돌리고, fail() 을 거치지 않은 오류(명령 실패 · 예상하지 못한 예외)도 이유를 /etc/issue 에 남긴다(REL4-N20).
+    이유 문장에는 OVF 값(주소 · 암호)을 넣지 않는다: 실패한 명령 이름과 종료 코드, 예외 종류만"""
+    try: main()
+    except subprocess.CalledProcessError as e:
+        fail('first boot step failed: %s exited with %s. Check the VM console log (journalctl -u nts-firstboot)' % (os.path.basename(str(e.cmd[0])) if e.cmd else '?', e.returncode))
+    except subprocess.TimeoutExpired as e:
+        fail('first boot step timed out: %s' % (os.path.basename(str(e.cmd[0])) if e.cmd else '?'))
+    except Exception as e:      # SystemExit(fail) 은 Exception 이 아니므로 여기로 오지 않는다
+        fail('first boot failed: %s. Check the VM console log (journalctl -u nts-firstboot)' % type(e).__name__)
+
+
+if __name__ == '__main__':
+    run()
+    issue_restore()      # fail() 은 sys.exit 로 끝나므로 여기는 성공했을 때만 온다

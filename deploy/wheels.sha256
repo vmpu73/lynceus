@@ -1,0 +1,4 @@
+# Pinned SHA-256 of offline wheels (PyPI official files). tools/fetch_wheels.sh checks every downloaded wheel listed here
+# and stops on a mismatch. Format: <sha256>  <wheel file name>
+5869596fc4948797020d3f03b7939da938778a0f9e2009f7a072ccf92b8e8d70  ldap3-2.9.1-py2.py3-none-any.whl
+4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587  pyasn1-0.6.5-py3-none-any.whl

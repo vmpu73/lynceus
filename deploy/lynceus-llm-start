@@ -1,0 +1,39 @@
+#!/bin/sh
+# Start wrapper of the built-in AI runtime: picks the llama-server build and its flags by compute device.
+#   lynceus-llm-start gpu   (deploy/lynceus-llm-gpu.service: Vulkan build /opt/lynceus-llm-gpu, all layers on the GPU)
+#   lynceus-llm-start cpu   (same llama-server flags as the ExecStart= line of deploy/lynceus-llm.service, which keeps its own inline
+#                            command; tests/ai/test_gpu.py checks they match. 1.0.0.1 added -b 512 and --slot-save-path there: saved starts)
+# Installed root-owned to /usr/local/lib/lynceus-llm/ by deploy/runtime-setup.sh. Runs as the service user lynceus-llm.
+#
+# GPU mode
+#   -ngl 999          every layer on the GPU (Lynceus starts this only after it checked that the GPU memory holds the model
+#                     plus the context; if it still does not fit, llama-server exits and Lynceus starts the CPU unit instead)
+#   --device VulkanN  the Vulkan device Lynceus picked (file gpu-device in the model folder, written by Lynceus; anything that is
+#                     not exactly VulkanN is ignored and Vulkan0 is used, so the file cannot add other arguments)
+#   --no-mmap         weights are read once into GPU memory; with mmap the whole file would also stay mapped in host RAM,
+#                     which the smaller GPU-mode memory limit of the unit (MemoryMax=4G) is not sized for
+#   threads           vCPU - 2, at most 2 (the GPU does the work; the CPU only feeds it). GPU-mode reserve = 2 vCPU (app/ff.py)
+# Context and slots are the same as CPU mode (-c 8192 -np 1, see deploy/lynceus-llm.service). The prompt cache stays at 512 MiB in GPU
+# mode (CPU mode: 1024): the GPU reads a 2,000-token prompt in about a second, so a larger cache saves little, and it lives in host RAM,
+# which the GPU unit limits to 4 GB.
+set -eu
+MODE=${1:-cpu}
+M=/var/lib/lynceus-models/current.gguf
+N=$(nproc)
+T=$((N - 2))
+case "$MODE" in
+  cpu)
+    BIN=/opt/lynceus-llm/llama-server
+    [ "$T" -gt 16 ] && T=16; [ "$T" -lt 1 ] && T=1
+    exec "$BIN" -m "$M" --alias lynceus --host 127.0.0.1 --port 8081 --jinja --reasoning-budget 0 -c 8192 -np 1 -b 512 --cache-ram 1024 --slot-save-path /var/cache/lynceus-llm/ --threads "$T" --threads-batch "$T" --no-webui ;;
+  gpu)
+    BIN=/opt/lynceus-llm-gpu/llama-server
+    [ "$T" -gt 2 ] && T=2; [ "$T" -lt 1 ] && T=1
+    DEV=Vulkan0
+    if [ -r /var/lib/lynceus-models/gpu-device ]; then
+      D=$(head -c 16 /var/lib/lynceus-models/gpu-device | tr -d '\n\r ')
+      case "$D" in Vulkan[0-9]|Vulkan[0-9][0-9]) DEV=$D ;; esac
+    fi
+    exec "$BIN" -m "$M" --alias lynceus --host 127.0.0.1 --port 8081 --jinja --reasoning-budget 0 -c 8192 -np 1 --cache-ram 512 --threads "$T" --threads-batch "$T" --no-webui -ngl 999 --device "$DEV" --no-mmap ;;
+  *) echo "usage: lynceus-llm-start cpu|gpu" >&2; exit 2 ;;
+esac

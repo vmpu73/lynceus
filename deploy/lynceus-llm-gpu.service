@@ -1,0 +1,96 @@
+# Built-in AI runtime of Lynceus, GPU mode: llama.cpp llama-server, Vulkan build (/opt/lynceus-llm-gpu), every layer on an
+# NVIDIA GPU given to this VM by PCI passthrough. Same isolation as the CPU unit deploy/lynceus-llm.service (user lynceus-llm,
+# model folder read-only, Lynceus data invisible, loopback only, same port 8081), plus access to the GPU device nodes only.
+# Installed by deploy/runtime-setup.sh only when the package carries the Vulkan build (deploy/llm-gpu). Started and stopped
+# by Lynceus (app/ai.py Runtime) instead of lynceus-llm.service when Settings > AI Assistant > Compute device resolves to GPU
+# (Auto with every GPU check passing, or GPU). If this unit does not come up, Lynceus starts the CPU unit (fallback).
+# The two units never run together (Conflicts=): starting one stops the other.
+#
+# Resource limits = the GPU-mode AI reserve in app/ff.py (AI_CPU_GPU, AI_MEM_GB_GPU = 2 vCPU, 4 GB host RAM):
+#   --threads min(vCPU - 2, 2), CPUQuota=200%     the GPU computes; two CPU threads feed it
+#   MemoryMax=4G, MemoryHigh=3G                   host RAM: weights are in GPU memory (--no-mmap); what stays in host RAM is the
+#                                                 token embedding table (~0.5 GB for a 7B model with a large vocabulary), the
+#                                                 driver (~0.3-0.6 GB), the prompt cache (--cache-ram 512) and buffers (~2.5 GB)
+# GPU memory is checked by Lynceus before it starts this unit (model file size + 1.5 GB for the 8192-token context and buffers).
+[Unit]
+Description=Lynceus built-in AI runtime, GPU (llama.cpp llama-server, Vulkan)
+After=network-online.target nvidia-persistenced.service nts-firstboot.service
+Conflicts=lynceus-llm.service
+ConditionPathExists=/var/lib/lynceus-models/current.gguf
+ConditionPathExists=/opt/lynceus-llm-gpu/llama-server
+[Service]
+User=lynceus-llm
+Group=lynceus-llm
+ExecStart=/usr/local/lib/lynceus-llm/lynceus-llm-start gpu
+WorkingDirectory=/
+UMask=0077
+Nice=10
+CPUWeight=20
+CPUQuota=200%
+IOWeight=20
+MemoryHigh=3G
+MemoryMax=4G
+# Same as the CPU unit: under VM-wide memory pressure the kernel picks this runtime before Lynceus.
+OOMScoreAdjust=500
+TasksMax=64
+# The NVIDIA Vulkan driver keeps compiled shader pipelines on disk; without a writable folder it recompiles them at every start
+CacheDirectory=lynceus-llm-gpu
+CacheDirectoryMode=0700
+Environment=XDG_CACHE_HOME=/var/cache/lynceus-llm-gpu __GL_SHADER_DISK_CACHE_PATH=/var/cache/lynceus-llm-gpu HOME=/var/cache/lynceus-llm-gpu
+# Devices: the host /dev (PrivateDevices=no is needed to see /dev/nvidia*), but the device cgroup allows only the pseudo devices
+# (DevicePolicy=closed: null, zero, full, random, urandom, tty, ptmx) and the GPU nodes below. Groups by name from /proc/devices
+# cover every GPU index; the paths cover drivers that register the nodes under another group name. A name or path that does
+# not exist on the appliance is ignored by systemd.
+PrivateDevices=no
+DevicePolicy=closed
+DeviceAllow=char-nvidia-frontend rw
+DeviceAllow=char-nvidia rw
+DeviceAllow=char-nvidiactl rw
+DeviceAllow=char-nvidia-uvm rw
+DeviceAllow=char-nvidia-caps r
+DeviceAllow=char-nvidia-nvlink rw
+DeviceAllow=char-drm rw
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=/dev/nvidia0 rw
+DeviceAllow=/dev/nvidia1 rw
+DeviceAllow=/dev/nvidia2 rw
+DeviceAllow=/dev/nvidia3 rw
+DeviceAllow=/dev/nvidia-uvm rw
+DeviceAllow=/dev/nvidia-uvm-tools rw
+DeviceAllow=/dev/nvidia-modeset rw
+# File system: everything read-only, home and /tmp private, models read-only, Lynceus data invisible
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/lib/lynceus-models
+InaccessiblePaths=-/var/lib/nsx-troubleshooter
+InaccessiblePaths=-/etc/nsx-troubleshooter
+# Privileges and kernel (same as the CPU unit)
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module
+SystemCallErrorNumber=EPERM
+# Network: loopback only
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+# No Restart=on-failure here: a GPU start that fails (driver, GPU memory) must stay failed so that Lynceus sees it and
+# starts the CPU unit instead of this unit looping.
+Restart=no
+TimeoutStartSec=300
+TimeoutStopSec=10

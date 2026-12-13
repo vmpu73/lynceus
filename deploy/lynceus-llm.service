@@ -1,0 +1,115 @@
+# Resource limits = the AI reserve in app/ff.py (AI_CPU, AI_MEM_GB = 8 vCPU, 10 GB). The appliance sizing subtracts exactly this
+# reserve before it picks the diagnostic size. Memory is a hard limit; CPU is a guaranteed share, not a cap: the runtime may use
+# idle vCPUs beyond the reserve, and the kernel gives the CPU back to Lynceus first whenever both want it:
+#   --threads min(vCPU - 2, 16), CPUQuota=1600%: AI_CPU (8 vCPU) is what the sizing sets aside, not a ceiling. Nice=10 and CPUWeight=20 make
+#   the kernel serve Lynceus first whenever both want CPU, so idle vCPUs go to the AI and busy ones stay with diagnostics. 16 = past this
+#   point token generation is bound by memory bandwidth, not cores (to be confirmed on server CPUs in the release check).
+#   MemoryMax=10G                    = AI_MEM_GB (hard limit; beyond it the kernel kills llama-server, never Lynceus)
+#   MemoryHigh=9G                    = reclaim/throttle point 1 GB below the hard limit
+# Budget for the reference model (Qwen3.5-9B, GGUF Q4_K_M, about 5.7 GB of weights, mmap'd and resident):
+#   weights ~5.7 GB + KV cache for -c 8192 (one slot, f16; only the full-attention layers keep a KV cache) ~0.3 GB
+#   + compute buffers ~0.5 GB + prompt cache in RAM (--cache-ram 1024, at most 1 GB) = ~7.5 GB, which stays below MemoryHigh
+#   (the previous 7B reference model peaked at 4.4 GB in the unit's cgroup on the OVA, because the mmap'd weights are only partly charged to it).
+#   (llama-server's default --cache-ram is 8192 MiB, which alone could reach MemoryMax: it is capped here.)
+# --reasoning-budget 0: the reference model can think before it answers; on 4 CPU threads that adds 10-20 s per turn, so it is off.
+# A larger model (more than about 7 GB of weights) or a longer context does not fit this reserve: raise AI_MEM_GB in
+# app/ff.py and these lines together (tests/qa/test_perf1.py checks that they match).
+# The limits come from the reserve above, not from a load test: whatever the model does, MemoryMax keeps it inside the 10 GB the
+# sizing set aside for it. The on-OVA AI question in the release check confirms the reference model fits below MemoryHigh.
+# Built-in AI runtime of Lynceus: llama.cpp llama-server (MIT), local only, low priority.
+# Started and stopped by Lynceus (app/ai.py Runtime) through systemctl; the polkit rule
+# deploy/50-lynceus-llm.rules lets the service user nts start and stop this unit only.
+# Not enabled at boot: Lynceus starts it when the AI assistant is on and a model pack is installed,
+# and stops it after the idle time set in Settings > AI assistant.
+#
+# Isolation: llama-server parses an uploaded model file (an untrusted input), so it runs as its own system user
+# lynceus-llm (created by deploy/runtime-setup.sh), not as nts. It can read only the model folder /var/lib/lynceus-models
+# (owner nts, group lynceus-llm, mode 2750; current.gguf is 0640). The Lynceus data folder with app.db and
+# secret.key (the key that decrypts every saved device password) is not visible at all (InaccessiblePaths), and the
+# folder is 0700 nts on the host as a second barrier. Network: loopback only.
+# DynamicUser is not used: the model folder needs a fixed group that nts writes into and lynceus-llm reads from.
+# The protections DynamicUser would add are set explicitly below.
+[Unit]
+Description=Lynceus built-in AI runtime (llama.cpp llama-server)
+After=network-online.target nts-firstboot.service
+ConditionPathExists=/var/lib/lynceus-models/current.gguf
+[Service]
+User=lynceus-llm
+Group=lynceus-llm
+# Threads from this VM's vCPU count at every start (the VM can be resized): vCPU - 2, at most 16 (see above), at least 1.
+# -np 1 --cache-ram 1024: one slot with the whole 8192-token context, and the prompt cache keeps the prepared start of each kind of
+# request (system prompt + tool list of one tool group, about 700-1,800 tokens) in RAM (one entry is 80-330 MB; 512 MB held only two of them, so a third question type evicted the first: measured). On a CPU without AVX2 the model reads a prompt at
+# about 7 tokens/s (measured, 4 threads), so a cached start saves 1-4 minutes per question. Two slots (-np 2) halved the context and gave
+# each slot its own cache, so a Korean and an English question, or Ask and Explain, kept re-reading the same start. Requests queue in the
+# single slot (Lynceus runs at most GLOBAL_MAX = 2 questions at a time); with 4 threads two parallel requests were not faster anyway.
+# Flash attention on/off/auto and -np 1/2 gave the same prompt speed on that CPU (6.7-6.9 tokens/s, 1,858-token prompt), so -fa and -ub stay at
+# the defaults (smaller -ub was not measured).
+# --sleep-idle-seconds is NOT used: with it, a request that arrives while the model is unloaded uses freed vocabulary memory
+# (CVE-2026-43631 remote code execution, CVE-2026-43632 /tokenize race; no upstream fix). Lynceus stops the whole unit after the idle
+# time set in Settings and when the AI is turned off (app/ai.py Runtime.idle_loop), which frees the same memory safely. $$ is a literal $ for the shell (systemd would expand $VAR itself).
+# --slot-save-path /var/cache/lynceus-llm/ (CacheDirectory below, owner lynceus-llm, folder 0755, files 0600 by UMask): after Lynceus prepares a start
+# (warm) it saves that slot there (POST /slots/0?action=save, 30-65 MB per start, 6 starts per answer language = about 0.3 GB), and right before a
+# question it restores the matching start (action=restore) when the unit was restarted or the prompt cache dropped it. Measured 2026-12-06 (same
+# model and llama.cpp build, CPU only, 4 threads): the first question after a stop reused 1,041 start tokens from the file instead of computing them
+# (new prompt tokens 1,390 -> 386). The file names carry a hash of the model and the start text, so a new model or a changed prompt writes new files;
+# the start line keeps the 24 newest files (older ones belong to a replaced model or an earlier prompt). Lynceus (nts) only checks that a file exists.
+# -b 512: llama-server reports prompt progress (return_progress, shown on the screen) after each batch; with the default -b 2048 a whole question start
+# was one batch, so the screen saw 0 % and then 100 %. 512 = the default -ub, so the compute batch does not change (measured 68.6 vs 68.4 tokens/s).
+ExecStart=/bin/sh -c 'N=$$(nproc); T=$$((N - 2)); [ "$$T" -gt 16 ] && T=16; [ "$$T" -lt 1 ] && T=1; ls -1t /var/cache/lynceus-llm/lyn-*.bin 2>/dev/null | tail -n +25 | xargs -r rm -f --; exec /opt/lynceus-llm/llama-server -m /var/lib/lynceus-models/current.gguf --alias lynceus --host 127.0.0.1 --port 8081 --jinja --reasoning-budget 0 -c 8192 -np 1 -b 512 --cache-ram 1024 --slot-save-path /var/cache/lynceus-llm/ --threads "$$T" --threads-batch "$$T" --no-webui'
+CacheDirectory=lynceus-llm
+CacheDirectoryMode=0755
+WorkingDirectory=/
+UMask=0077
+Nice=10
+CPUWeight=20
+CPUQuota=1600%
+IOWeight=20
+MemoryHigh=9G
+MemoryMax=10G
+# If the whole VM runs short of memory, the kernel picks this runtime before Lynceus: the model reloads on the next question,
+# a killed Lynceus would drop syncs, captures and sessions.
+OOMScoreAdjust=500
+TasksMax=64
+# File system: everything read-only, home and /tmp private, models read-only, Lynceus data invisible. Writable: only /var/cache/lynceus-llm (CacheDirectory, saved starts)
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/var/lib/lynceus-models
+# The whole data folder, which covers /var/lib/nsx-troubleshooter/app.db and /var/lib/nsx-troubleshooter/secret.key
+InaccessiblePaths=-/var/lib/nsx-troubleshooter
+InaccessiblePaths=-/etc/nsx-troubleshooter
+# Privileges and kernel
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module
+SystemCallErrorNumber=EPERM
+# MemoryDenyWriteExecute is not set: check on the OVA that llama-server (CPU backend) starts with it before adding it.
+# Network: loopback only
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=300
+# llama-server finishes the batch it is computing before it reacts to SIGTERM; on a CPU without AVX2 one 512-token batch takes over a minute,
+# so a stop (idle stop, AI turned off, upgrade) waited the default 90 s and was then killed anyway (measured 2026-12-05). The runtime keeps no
+# state worth saving (the prompt cache is rebuilt), so stop it quickly.
+TimeoutStopSec=10
+[Install]
+WantedBy=multi-user.target

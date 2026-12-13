@@ -1,0 +1,11 @@
+<!-- Lynceus Real-time Network Diagnostics : original brand artwork. Hand-written SVG. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lynceus">
+<defs><linearGradient id="bl" x1="3" y1="20" x2="61" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7C87FF"/><stop offset=".55" stop-color="#3D55E6"/><stop offset="1" stop-color="#2F45CC"/></linearGradient>
+<linearGradient id="bb" x1="1.5" y1="0" x2="62.5" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1FB2E6"/><stop offset="1" stop-color="#6FD3F2"/></linearGradient>
+<clipPath id="bc"><path d="M6.5 19.5H25Q29.5 19.5 29.5 24V29Q29.5 38 23 43Q18 46.6 12.5 45.5Q2.5 43 2.5 30V23.5Q2.5 19.5 6.5 19.5Z"/><path d="M57.5 19.5 H39 Q34.5 19.5 34.5 24 V29 Q34.5 38 41 43 Q46 46.6 51.5 45.5 Q61.5 43 61.5 30 V23.5 Q61.5 19.5 57.5 19.5Z"/></clipPath></defs>
+<path d="M24 18.300H40V20.900H24Z" fill="url(#bb)"/><path d="M29.5 28Q32 24.200 34.5 28" fill="none" stroke="url(#bb)" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M6.5 19.5H25Q29.5 19.5 29.5 24V29Q29.5 38 23 43Q18 46.6 12.5 45.5Q2.5 43 2.5 30V23.5Q2.5 19.5 6.5 19.5Z" fill="url(#bl)"/><path d="M57.5 19.5 H39 Q34.5 19.5 34.5 24 V29 Q34.5 38 41 43 Q46 46.6 51.5 45.5 Q61.5 43 61.5 30 V23.5 Q61.5 19.5 57.5 19.5Z" fill="url(#bl)"/>
+<g clip-path="url(#bc)"><path d="M2 19H19L8 47H2ZM34 19H51L40 47H34Z" fill="#fff" fill-opacity=".14"/>
+<path d="M2 42 12 29.5 23 36.5 31 32M33 31 40 27.5 51 36.5 62 27" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="29.5" r="2.9" fill="#6FD3F2"/><circle cx="23" cy="36.5" r="2.9" fill="#6FD3F2"/><circle cx="40" cy="27.5" r="2.9" fill="#6FD3F2"/><circle cx="51" cy="36.5" r="2.9" fill="#6FD3F2"/></g>
+<g fill="none" stroke="url(#bb)" stroke-width="1.5"><path d="M6.5 19.5H25Q29.5 19.5 29.5 24V29Q29.5 38 23 43Q18 46.6 12.5 45.5Q2.5 43 2.5 30V23.5Q2.5 19.5 6.5 19.5Z"/><path d="M57.5 19.5 H39 Q34.5 19.5 34.5 24 V29 Q34.5 38 41 43 Q46 46.6 51.5 45.5 Q61.5 43 61.5 30 V23.5 Q61.5 19.5 57.5 19.5Z"/></g>
+</svg>

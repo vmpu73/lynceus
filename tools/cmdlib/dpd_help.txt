@@ -1,0 +1,327 @@
+The available commands are:
+  acl_counter/show        
+  acl_counter/start       <rules_file>
+  acl_counter/stop        
+  aggsvc/get_status       pnicbonds|tunnels|tunnelssummary output_pb_file
+  announce/show           [stats|help] [UUID]
+  appha-peer/clear        sessions [remote_ip] stats
+  appha-peer/help         
+  appha-peer/show         sessions [remote_ip] [stats]
+  appha/clear             sessions [<local_app_id remote_app_id>|remote_ip|tunnel_uuid] stats
+  appha/help              
+  appha/show              sessions [<local_app_id remote_app_id>|remote_ip|tunnel_uuid] [stats]
+  arp_proxy/add           <port UUID> <IP> [MAC]
+  arp_proxy/clear         [port UUID]
+  arp_proxy/garp          <lrouter UUID>
+  arp_proxy/remove        <port UUID> <IP>
+  arp_proxy/show          <stats|table|hitory|all>[port UUID|count]
+  bfd/clear               sessions [remote_ip|tunnel_uuid|lrouter_port_uuid] [stats|xstats]
+  bfd/delete              sessions [remote_ip|tunnel_uuid|lrouter_port_uuid]
+  bfd/help                
+  bfd/load_mbfd           <config_file>
+  bfd/lrp_update          <lrouter_port_uuid> <local_ip> <remote_ip> <min_rx | 'disable'>
+  bfd/notify_nsxa         sessions [remote_ip|tunnel_uuid|lrouter_port_uuid] state down|up
+  bfd/show                sessions [remote_ip|tunnel_uuid|lrouter_port_uuid|lrouter_uuid] [stats|xstats]
+  bfd/tp_update           <tp_port_uuid> <<ibfd|tbfd> <min_rx> | 'disable'>
+  bfd_ring/get            get ring size, usage and stats
+  bfd_ring/help           
+  bfd_ring/reset          reset rx queue stats
+  bond/get_slave_link_status bond_name slave_name
+  bond/reset_stats        <bond name> [clear_xstats]
+  bond/set_slave_link_status bond_name slave_name link_status(0/1)
+  bond/show               [bond name]
+  bond/stats              [bond name]
+  bond/xstats             [bond name]
+  cache_span/start        <kni uuid>
+  cache_span/stop         
+  cafw/dumpprofile        [UUID] [full_path]
+  cafw/getconfig          
+  cafw/getloglevel        
+  cafw/getprofiles        
+  cafw/reloadsig          
+  cafw/setloglevel        [ALL|MAIN|LCP|DPI|DNS|IDS|URL] [emer|error|warn|info|debug|trace]
+  config/get              datapath configurations
+  config/set              config_name config_value
+  coverage/show           
+  cpuscale/down           
+  cpuscale/reset          
+  cpuscale/stats          
+  cpuscale/up             
+  cpuusage/cycles         
+  cpuusage/show           [duration in ms]
+  cpuusage/start          
+  cpuusage/stop           
+  crypto/help             
+  crypto/show             [qp]
+  device_name/match       {bond,pnic} NAME_PREFIX
+  dhcp-ring/show          
+  dp/version              
+  dp_config/load          <topology file>
+  dp_config/show-version  
+  entity/show             entity callbacks
+  evtpluginstats/clear    
+  evtpluginstats/get      
+  exit                    
+  flow_cache/config/show  
+  flow_cache/disable      
+  flow_cache/dump         
+  flow_cache/help         
+  flow_cache/mega/show    
+  flow_cache/micro/show   
+  flow_cache/reset        
+  flow_cache/reset_stats  
+  flow_cache/restore      
+  flow_mon/dump           [<dir_name>]
+  flow_mon/start          <type> [<core_id>]
+  flow_mon/stop           
+  fw/del_conn             [UUID] SRC_IP SRC_PORT DST_IP DST_PORT {tcp|udp} [in|out]
+  fw/fwoff                <UUID>
+  fw/fwon                 <UUID>
+  fw/fwset                <UUID> cmd|file|protobuf <filename>
+  fw/get_conn             [UUID] SRC_IP SRC_PORT DST_IP DST_PORT {tcp|udp} [in|out]
+  fw/get_container        <UUID> <name>
+  fw/get_debug_count      [<UUID>] [verbose]
+  fw/get_fqdn             <UUID>
+  fw/get_l7profile        [<iface UUID>] [<l7ap UUID>] [stats]
+  fw/get_notify_size      
+  fw/get_param            <UUID>
+  fw/get_state_list_debug_mode 
+  fw/getbrfwrulestat      
+  fw/getfeaturestats      
+  fw/getfwrulestat        [<RULEID>] [UUID]
+  fw/getfwstat            [<UUID>]
+  fw/getidsrulestat       [<RULEID>] [UUID]
+  fw/getmaxstates         [None]
+  fw/getrulestat          [<RULEID>] [UUID]
+  fw/getstat              [<UUID>]
+  fw/geturlconfigstat     [None]
+  fw/geturldata           [<BATCHSIZE>] [<debug>]
+  fw/geturldatadbg        [<BATCHSIZE>] [<debug>]
+  fw/lr/show              [UUID] [stats|total-stats|ruleset|connections|sync]
+  fw/lrls/show            [UUID] [stats|total-stats|ruleset|rule-totals|connections|sync]
+  fw/ls/show              [UUID] [stats|total-stats|ruleset|connections|sync]
+  fw/set_notify_size      <message ring size>
+  fw/set_param            help|<UUID> <param-name> <param-value>
+  fw/set_state_list_debug_mode 0|1
+  fw/seticsaopsflag       <UUID> <enable>
+  fw/show                 [<UUID>] [stats|total-stats|ruleset|connections|rulestat|tlsruleset|tlsrulestat|tlsshow]
+  fw/test_packet          <UUID> <SRC IP> <SRC Port>  <DST IP> <DST Port> <TCP, UDP> <DNAT, SNAT>
+  fw/verbose/set          [component] [level]
+  fw/verbose/show         [component]
+  fw/verify_packet        <UUID> <SRC IP> <SRC Port>  <DST IP> <DST Port> <TCP, UDP> <DNAT, SNAT> <RuleID>
+  fw/walk_nodes           <UUID>
+  fwsync/lr/show          <UUID> [stats|total-stats]
+  fwsync/set_mode         <UUID> <primary|secondary> <active|passive> <local|remote>
+  fwsync/set_peer         <peer VTEP IP> <peer UUID> <local VTEP IP> <local UUID>
+  fwsync/show             [<UUID>] [stats|total-stats]
+  fwsync/start            <UUID>
+  fwsync/stop             <UUID>
+  gcov_flush              
+  gre_ka/clear            sessions [remote_ip|tunnel_uuid] stats
+  gre_ka/delete           sessions [remote_ip|tunnel_uuid]
+  gre_ka/help             
+  gre_ka/notify_nsxa      sessions [remote_ip|tunnel_uuid] state down|up
+  gre_ka/show             sessions [remote_ip|tunnel_uuid] [stats]
+  groot/urldb             load <FILE>|stats|total-stats|version
+  groot/urlinfo           <DOMAIN> [cache_only|network_only]
+  ha_transport/help       
+  ha_transport/show       [peer edge uuid]
+  heap_profile/dump       <reason>
+  heap_profile/start      <file_name_prefix>
+  heap_profile/state      
+  heap_profile/stop       
+  help                    
+  hswitch_port/show       [UUID]
+  id/get                  {lrouter}
+  ids/dump/signatures     
+  ids/getenginestats      
+  ids/getfastlog          
+  ids/getloglevel         
+  ids/issigidinprofile    <profile UUID> <sig id>
+  ids/listprofilesforsigid <sig id>
+  ids/profiles            
+  ids/reloadrules         
+  ids/resetenginestats    
+  ids/setfastlog          [enable|disable]
+  ids/setloglevel         [emer|error|warn|info|debug|trace]
+  ids/status              
+  iface/show              UUID
+  iface_acl/show          UUID|name
+  iface_ptstats/get       
+  iface_ptstats/set       <enabled | disabled>
+  igmp-learning/show      [UUID] [UUID|group]
+  igmp-learning/stats     
+  ilm/show                
+  intercore/clear         stats
+  intercore/show          stats
+  interrupt_stats/show    
+  ipsec/effective_mss     <dst_ip> <vrf_id>
+  ipsec/flush_sad         <vrfid>
+  ipsec/load_sad          <SAD file>
+  ipsec/show              [sad] | [sad logical-router <lr_uuid>] | [sad session <session_uuid>] | [<policy_uuid>] | [dpd]
+  ipsec_stats/reset       all | list_of_SP_UUIDs
+  ipsec_stats/show        [cores] [verbose | debug] list_of_SP_UUIDs
+  ipsec_tunnel/show       [cores] [verbose | debug] [multipath] [list_of_UUIDs]
+  is_ready                
+  kni/add                 name
+  kni/del                 name
+  kni/set_online_fifos_num <UUID> <online_fifos_num>
+  kni/show                [UUID]
+  l2_forwarder/set_op_state logical-switch-uuid 1|0
+  l2_forwarder/show       [logical-switch | logical-switch uuid | logical-switch uuid stats| logical-switch uuid remote-macs]
+  l2vpn_session/help      
+  l2vpn_session/set       [session_uuid] [tcp_mss_dir <tcp_mss_dir>] [tcp_mss_value <tcp_mss_value>]
+  l2vpn_session/show      [logical-router <lr_uuid>] |  [session_uuid] [logical-switch [uuid] [stats|remote-macs]]
+  l2vpn_tunnel_port/help  
+  l2vpn_tunnel_port/show  [sesison_uuid] [logical-switch [uuid] [stats]]
+  l4redirect/add          <routable port UUID> <tcp/udp> <port>
+  l4redirect/del          <routable port UUID> <tcp/udp> <port>
+  l4redirect/show         
+  lacp/get                get ring size and usage
+  lacp/ignored_pdus       
+  lacp/timeout/get        bond_port_id
+  lacp/timeout/set        bond_port_id timeout_value(i.e. fast, slow)
+  latency/show            [rx [<device_name> [<rx_queue_id>]] [tx [<device_name> [<tx_queue_id>]] [duration <time_ms>] [sample_interval <time_ns>] [filter (v4|v6) [src_ip <ip_addr> [mask_length <number>]] [dst_ip <ip_addr> [mask_length <number>]] [ip_proto <proto_num>]]
+  latency/start           [rx [<device_name> [<rx_queue_id>]] [tx [<device_name> [<tx_queue_id>]] [sample_interval <time_ns>] [filter (v4|v6) [src_ip <ip_addr> [mask_length <number>]] [dst_ip <ip_addr> [mask_length <number>]] [ip_proto <proto_num>]]
+  latency/stop            
+  lb_cache/clear_stat     [<UUID>]
+  lb_cache/create_lbs     <lbs-UUID> <SR-UUID> <kni-name> [<kni-vlanid>]
+  lb_cache/create_loopback <lbs-UUID> <SR-UUID> <kni-name> [<kni-vlanid>]
+  lb_cache/delete_lbs     <UUID>
+  lb_cache/delete_loopback <lbs-UUID>
+  lb_cache/pool/clear_stat <lbs-UUID> [<pool-UUID>]
+  lb_cache/pool/show_stat <lbs-UUID> [<pool-UUID>]
+  lb_cache/show_sr        [<SR-UUID>]
+  lb_cache/show_stat      [<UUID>]
+  lb_cache/test_mode      <hex-mode-mask>
+  lb_cache/vs/clear_stat  <lbs-UUID> [<vs-UUID>]
+  lb_cache/vs/show_stat   <lbs-UUID> [<vs-UUID>]
+  lcore_conf/get          [lcore id]
+  learning/show           
+  livetrace/configure     <counter | follow> <iface uuid> <proto> <src-ip> <port-range> <dst-ip> <port-range> [timeout] <spi> [session_id]
+  livetrace/retrieve      
+  livetrace/sessions       <cli | remote>
+  livetrace/show          
+  lrouter/clear_pmtu      UUID IP
+  lrouter/effective_mtu   UUID ip
+  lrouter/help            
+  lrouter/lookup          UUID IP
+  lrouter/lookup_pmtu     UUID IP
+  lrouter/mfib_add        UUID IP MGIP In_UUID Out_UUID
+  lrouter/mfib_del        UUID IP MGIP
+  lrouter/set_anycast127  enable|disable
+  lrouter/set_ns_lladdr_pmac enable|disable
+  lrouter/set_querier     UUID  UUID
+  lrouter/show            UUID|stats|ratelimit|aa_sr_ranks|tenant_ctx|all all_ports|ports|fib|local_fib|mfib [all]|stats|arp
+  lrouter_port/clear      [UUID]
+  lrouter_port/help       
+  lrouter_port/lookup     UUID ADDR [DSTIP]
+  lrouter_port/ra_set     ifp_name ra_interval_min|mtu_option|prefix_L_bit|prefix_A_bit|M_bit|O_bit|hoplim VALUE
+  lrouter_port/show       [UUID] [mfib]
+  lrouter_port/show_ra    <lrp uuid>
+  lservice/help           
+  lservice/show           [UUID]
+  lswitch/get_param       [timeout]
+  lswitch/help            
+  lswitch/lookup          UUID MAC
+  lswitch/mcast_tunnel_sel UUID IP MGIP
+  lswitch/set_param       timeout VALUE
+  lswitch/show            vlan_fdb|UUID|all|l2vpn|mdp_arp|arp|tenant_ctx [all-mac|vlan|repl|ports|fdb]
+  lswitch_port/help       
+  lswitch_port/show       [UUID]
+  mac-sync/clear-stats    
+  mac-sync/clear-table    [bridge_port_UUID]
+  mac-sync/request-sync   bridge_port_UUID
+  mac-sync/show-stats     
+  mac-sync/show-table     [bridge_port_UUID]
+  mbuf_usage/show         
+  mcast-ls-id/show        
+  mcast_ha/get            
+  memory/dump             malloc_heap <file_name>
+  memory/show             zone|seg|malloc_heap
+  mempool/show            [pool_name] [verbose]
+  mempool/socket_usage    
+  mroute/get_timeout      
+  mroute/set_timeout      <sec>
+  neigh/clear             UUID|all|help
+  neigh/get_param         
+  neigh/modify            UUID IP STATE [arg...]|help
+  neigh/set_param         max_entries|cache_timeout|max_pkt_held VALUE
+  neigh/show              [stats|help] [UUID]
+  packet_queue/show       
+  physical_port/link_status_stats 
+  physical_port/mtu       <device name> <mtu value>
+  physical_port/oam       <device name> <filter_op>
+  physical_port/reset_stats <device name>
+  physical_port/rss       <device name> (rebalance | reset)
+  physical_port/show      [(stats | xstats |<device name> | <device name> stats [verbose] | <device name> rss [load] |<device name> xstats |<device name> get_filters)]
+  physical_port/start     <device name>
+  physical_port/stop      <device name>
+  pmtu_cache/clear        
+  pmtu_cache/show         
+  qos/show                [lr uuid [dir]]
+  rarp/trigger            [bridgeport_uuid]
+  reject_page/get         
+  routing-domain/help     
+  routing-domain/show     [UUID|global-replication-mode]
+  rtep/show               
+  service-insertion/bfd_ctrl_status 
+  service-insertion/flow_program_table 
+  service-insertion/get   
+  service-insertion/get_lb_status 
+  service-insertion/get_vrf2intf 
+  service-insertion/set_lb_status 
+  service-insertion/spifail-table 
+  servinsert/add          <UUID>
+  servinsert/del          <UUID>
+  shpluginstats/clear     
+  shpluginstats/get       
+  slowpath/clear          stats
+  slowpath/show           stats
+  snat_hash/show          <count>
+  span/show               
+  span/start              <dev name>|<src uuid> <kni uuid> [<type> [<core>]]
+  span/stop               <dev name>|<src uuid>
+  stats/hung_nic_reset    <enable | disable | show>
+  stats/malloc_info       
+  stats/set_interval      <interval>
+  tcn/set_periodic_interval <sec>
+  tcn/show_interval       
+  tep_group_id/match      rtep|vtep|tn_tep GROUP_ID_PREFIX
+  test/set_kni            <dummy dev name> <kni name>
+  test/set_link_status    <dummy dev name> <0|1>
+  test/set_map            <dummy dev name> <docker_vlan><tunnel_ifuid> <vni> <guest_vlan>
+  trace/clear_nsxa_stats  
+  trace/clear_packet      
+  trace/get_device_packet_rx_queue_len device name
+  trace/get_device_packet_tx_queue_len device name
+  trace/get_packet_queue_len 
+  trace/help              
+  trace/inject_packet     <iface uuid | dev name> <base64_encoded_pkt> [no_trace|uuid]
+  trace/retrieve_packet   
+  trace/retrieve_trace    
+  trace/show_nsxa_stats   
+  trace/show_stats        
+  tunnel_port/help        
+  tunnel_port/show        [remoteIP|uuid|encap]
+  underlay-igmp-stats/show 
+  underlay-subscription/show 
+  uuid/match              {lrouter,lswitch,lrouter-port,lswitch-port,l2bridge-port,tunnel-port,tn-tep-group-port,routing-domain,lservice,l2vpn-session,service-insertion} UUID_PREFIX
+  version                 
+  vlan_bridgeport/set_loop_detect_window <sec>
+  vlan_bridgeport/show    [UUID|bridge|l2vpn|help]
+  vlan_bridgeport/show_loop_detect_window 
+  vlog/disable-rate-limit [module]...
+  vlog/enable-rate-limit  [module]...
+  vlog/list               
+  vlog/reopen             
+  vlog/set                {spec | PATTERN:destination:pattern}
+  vlog/stats              
+  vni-filter/table        
+  vtep/help               
+  vtep/show               
+  vtep_group/delete       id
+  vtep_group/set_member_state id tep_ip 0|1
+  vtep_group/show         [rtep | vtep | tn_tep | id id_val | ifuid ifuid_val]
+
+

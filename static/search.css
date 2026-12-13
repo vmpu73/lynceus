@@ -1,0 +1,71 @@
+/* Search: 머리띠 아래 두 번째 줄(전체 폭 검색창) · 제안 목록 · 결과 화면. 머리띠는 두 테마 모두 어두우므로 이 줄도 어둡게 둔다 */
+.app.hasq{grid-template-rows:56px 46px minmax(0,1fr)}
+.srow{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 16px;background:#0f2130;border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(0,0,0,.35);min-width:0;z-index:19;position:relative}
+.sbox{position:relative;flex:1;display:flex;align-items:center;min-width:0;height:34px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:4px}
+.sbox:focus-within{background:rgba(255,255,255,.11);border-color:#49afd9;box-shadow:0 0 0 1px #49afd9 inset}
+.srow .smk{flex:none;width:30px;text-align:center;font-weight:700;font-size:15px;color:rgba(255,255,255,.35)}
+.smk.ok{color:#52c28e!important}.smk.bad{color:#f4857f!important}.smk.nm{color:#8fd3ff!important}
+.srow input.sq{flex:1;min-width:0;height:32px;min-height:0!important;border:0!important;background:none!important;color:#fff!important;font-size:14px!important;padding:0 6px 0 0!important;box-shadow:none!important;outline:0!important;font-family:var(--ff)}
+.srow input.sq::placeholder{color:rgba(255,255,255,.55)!important}
+.srow input.sq::-webkit-search-cancel-button{display:none}
+.srow .sx,.srow .sgo{flex:none;border:0!important;background:none!important;color:rgba(255,255,255,.75);min-height:0!important;height:32px;width:34px;padding:0!important;font-size:18px;line-height:1;cursor:pointer;border-radius:0!important;box-shadow:none!important}
+.srow .sx:hover,.srow .sgo:hover{color:#fff;background:rgba(255,255,255,.08)!important}
+.srow .sgo{border-left:1px solid rgba(255,255,255,.16)!important;width:40px}.srow .sgo svg{width:18px;height:18px}
+/* 제안 목록 */
+.sdd{position:absolute;top:38px;left:0;right:0;max-width:1100px;z-index:70;background:var(--card);color:var(--fg);padding:0!important;display:flex;flex-direction:column;max-height:min(70vh,640px);overflow:hidden}
+.sdd[hidden]{display:none}
+.sdb{overflow:auto;padding:6px 0}
+.sdd .sdi{display:flex!important;align-items:baseline;gap:10px;width:100%;text-align:left;border:0!important;background:none!important;color:var(--fg)!important;padding:7px 16px!important;min-height:0!important;border-radius:0!important;font-size:14px;cursor:pointer;box-shadow:none!important;font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
+.sdd .sdi:hover,.sdd .sdi.on{background:var(--hov)!important}.sdd .sdi.on{box-shadow:inset 3px 0 0 var(--ac)!important}
+.sdq{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--ff)}.sdq b{font-weight:600;color:var(--ac)}
+.sdh{flex:none;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.sdk{margin-left:auto;flex:none;font-style:normal;font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:9px;padding:0 7px;white-space:nowrap}
+.sdo b{font-weight:600}.sdo .sdh{max-width:70%}
+.sdt{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;letter-spacing:.06em;padding:10px 16px 4px;font-weight:500}.sdt::after{content:'';flex:1;border-top:1px solid var(--line)}
+.sdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.sdd .sden{gap:8px;align-items:baseline}.sden code{white-space:nowrap;font-size:11.5px;color:var(--mut);background:none;margin-left:2px}
+.sde{padding:8px 16px;color:var(--bad);font-size:13px;border-bottom:1px solid var(--line)}.sde b{color:var(--bad)}
+.sdc{display:block;margin-top:4px;color:var(--fg);font-size:12.5px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.sdc u{text-decoration:wavy underline var(--bad);text-underline-offset:3px;background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.sdv{padding:8px 16px;font-size:13px;border-bottom:1px solid var(--line)}.sdv b{color:var(--ok)}
+.sdf{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--line);background:var(--soft);padding:2px 6px}
+.sdd .sdf button{display:inline-block!important;width:auto!important;min-height:0!important;padding:9px 12px!important;font-size:13px;border:0!important;background:none!important;color:var(--ac)!important;text-transform:none!important;letter-spacing:normal!important;font-weight:500!important}
+.sdf button+button{border-left:1px solid var(--line)!important;border-radius:0!important}.sdf button:hover{text-decoration:underline}
+.sdf .sai{margin-left:auto}
+/* 결과 화면 */
+.shd .smk{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700;color:#fff!important}
+.shd .smk.ok{background:var(--ok)}.shd .smk.bad{background:var(--bad)}
+code.sqe{font-size:14px;padding:4px 8px;background:var(--soft);border:1px solid var(--line);border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+.shd code.sqe{flex:1 1 400px}
+.sme{margin:8px 0 0}
+.snotes p{margin:2px 0;font-size:13px}
+pre.sqp{background:var(--soft);padding:8px 10px;border-radius:3px;overflow:auto;color:var(--fg)}
+.sflt{width:280px;max-width:50%}
+.sgrid .slk{padding:0!important;min-height:0!important;text-align:left;font-weight:500;text-transform:none!important;letter-spacing:normal!important}
+.sbars{display:flex;flex-direction:column;gap:3px;max-width:900px}
+.sbar{display:grid;grid-template-columns:minmax(120px,260px) minmax(0,1fr) 70px;align-items:center;gap:10px;border:0!important;background:none!important;padding:3px 4px!important;min-height:0!important;color:var(--fg)!important;text-align:left;border-radius:3px!important;font-weight:400!important;text-transform:none!important;letter-spacing:normal!important;cursor:pointer}
+.sbar:hover{background:var(--hov)!important}
+.sbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.sbt{height:14px;background:var(--soft);border-radius:2px;overflow:hidden;display:block}.sbt i{display:block;height:100%;border-radius:2px}
+.sbv{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.scv{min-height:220px}
+/* 대화상자 */
+.smr{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.smr:first-child{border-top:0}
+.smr b{display:block}.sqs{display:block;margin-top:3px;font-size:12.5px}.smr small{display:block;margin-top:2px}
+.smg{max-height:60vh;overflow:auto}.sfn{margin-top:10px}
+.sus{max-height:62vh;overflow:auto}.sus section{margin-bottom:12px}.sus h3{margin:10px 0 4px;font-size:14px}
+.sui{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;width:100%;text-align:left;border:0!important;border-top:1px solid var(--line)!important;background:none!important;padding:7px 4px!important;border-radius:0!important;min-height:0!important;color:var(--fg)!important;font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
+.sui:hover{background:var(--hov)!important}.sui code{font-size:12.5px;color:var(--ac);overflow-wrap:anywhere}
+.shelp{max-height:66vh;overflow:auto;outline:0}.sgr{background:var(--soft);padding:10px 12px;border-radius:3px;font-size:13px;white-space:pre-wrap}
+.sht{width:100%;border-collapse:collapse;margin:4px 0 10px;font-size:13px}.sht td,.sht th{border-top:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}.sht th{background:var(--th);font-weight:600}
+.shelp details{border-top:1px solid var(--line);padding:6px 0}.shelp summary{cursor:pointer}
+.saio{margin-top:12px}.sask{background:var(--soft);padding:8px 10px;border-radius:3px}
+/* 머리띠 높이 + 두 번째 줄 = 102px: 화면 높이로 크기를 정한 곳들을 46px 줄인다 */
+.app.hasq .inv{max-height:calc(100vh - 286px)}
+.app.hasq .tlb+.tbw>.scroll,.app.hasq .tbw.inv>.scroll{max-height:calc(100vh - 336px)}
+.app.hasq .term{max-height:calc(100vh - 376px)}.app.hasq .term.tlog{height:calc(100vh - 376px);max-height:none}
+.app.hasq .xtbox{height:calc(100vh - 376px)}.app.hasq .dcg>.card:first-child{max-height:calc(100vh - 196px)}
+@media(max-width:1180px){.srow{padding:0 10px}.sdd{max-width:none}}
+dialog.dlg.sdlg{width:min(920px,94vw)}dialog.dlg.sdlg.sw{width:min(760px,94vw)}
+/* 1.0.0.0 QA: 포커스 테두리는 바깥 상자 하나만, 제안 목록 폭은 검색창 폭에 맞춘다 */
+.srow input.sq:focus,.srow input.sq:focus-visible{outline:0!important;box-shadow:none!important}
+.sdd{max-width:none!important}
+html body .sbox input.sq:focus,html body .sbox input.sq:focus-visible{outline:none!important;box-shadow:none!important}

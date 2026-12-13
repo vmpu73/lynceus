@@ -1,0 +1,18 @@
+#!/bin/bash
+# Lynceus console recovery: management access allow-list and two-step verification when the web page cannot be used.
+#   sudo lynceus-recover allow-ips [--clear | --set "10.1.2.0/24, 10.20.30.5"]
+#   sudo lynceus-recover mfa-reset <account>
+#   sudo lynceus-recover admins
+#   sudo lynceus-recover rotate-key   (stops the web service, encrypts every saved secret again with a new key, starts it)
+# Runs app/recover.py as the service account (nts), with the same data folder and key file as the web service.
+# Every change is written to the Lynceus audit log as console:<sudo user>.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run as root: sudo lynceus-recover $*" >&2; exit 1; }
+D=/opt/nsx-troubleshooter
+run() { runuser -u nts -- env NT_DATA=/var/lib/nsx-troubleshooter NT_KEYFILE=/etc/nsx-troubleshooter/secret.key \
+  LYN_RECOVER_BY="${SUDO_USER:-root}" "$D/venv/bin/python" -I "$D/app/recover.py" "$@"; }
+if [ "${1:-}" = rotate-key ]; then
+  # The running service holds the old key in memory: stop it, re-encrypt, start it again (also when re-encryption fails, so the service comes back)
+  systemctl stop nsx-troubleshooter.service; rc=0; run "$@" || rc=$?; systemctl start nsx-troubleshooter.service; exit $rc
+fi
+run "$@"

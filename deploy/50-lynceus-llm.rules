@@ -1,0 +1,16 @@
+// Lynceus: the service user nts may start and stop the built-in AI runtime units only.
+// Installed to /etc/polkit-1/rules.d/ by deploy/runtime-setup.sh. Nothing else is allowed.
+// app/ai.py Runtime uses only "start" and "stop" (a model change stops the unit; the next question starts it).
+// lynceus-llm-gpu.service is the GPU mode of the same runtime (installed only with the GPU runtime); the GPU probe
+// lynceus-gpu-probe.service may only be started (a one-shot that reads the GPU state for app/gpu.py).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "nts" &&
+        (action.lookup("unit") == "lynceus-llm.service" || action.lookup("unit") == "lynceus-llm-gpu.service") &&
+        ["start", "stop"].indexOf(action.lookup("verb")) >= 0) {
+        return polkit.Result.YES;
+    }
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "nts" &&
+        action.lookup("unit") == "lynceus-gpu-probe.service" && action.lookup("verb") == "start") {
+        return polkit.Result.YES;
+    }
+});

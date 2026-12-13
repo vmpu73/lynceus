@@ -1,0 +1,252 @@
+{
+ "python": [
+  {
+   "name": "aiohappyeyeballs",
+   "version": "2.7.1",
+   "license": "PSF-2.0",
+   "url": "https://github.com/aio-libs/aiohappyeyeballs/issues"
+  },
+  {
+   "name": "aiohttp",
+   "version": "3.14.5",
+   "license": "Apache-2.0 AND MIT",
+   "url": "https://github.com/aio-libs/aiohttp"
+  },
+  {
+   "name": "aiosignal",
+   "version": "1.4.0",
+   "license": "Apache 2.0",
+   "url": "https://github.com/aio-libs/aiosignal"
+  },
+  {
+   "name": "attrs",
+   "version": "26.1.0",
+   "license": "MIT",
+   "url": "https://www.attrs.org/"
+  },
+  {
+   "name": "bcrypt",
+   "version": "5.0.0",
+   "license": "Apache-2.0",
+   "url": "https://github.com/pyca/bcrypt/"
+  },
+  {
+   "name": "certifi",
+   "version": "2026.10.23",
+   "license": "MPL-2.0",
+   "url": "https://github.com/certifi/python-certifi"
+  },
+  {
+   "name": "cffi",
+   "version": "2.1.1",
+   "license": "MIT-0",
+   "url": "https://cffi.readthedocs.io/"
+  },
+  {
+   "name": "charset-normalizer",
+   "version": "3.5.2",
+   "license": "MIT",
+   "url": "https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md"
+  },
+  {
+   "name": "cryptography",
+   "version": "50.0.2",
+   "license": "Apache-2.0 OR BSD-3-Clause",
+   "url": "https://cryptography.io/en/latest/changelog/"
+  },
+  {
+   "name": "frozenlist",
+   "version": "1.8.0",
+   "license": "Apache-2.0",
+   "url": "https://github.com/aio-libs/frozenlist"
+  },
+  {
+   "name": "idna",
+   "version": "3.20",
+   "license": "BSD-3-Clause",
+   "url": "https://github.com/kjd/idna/blob/master/HISTORY.md"
+  },
+  {
+   "name": "invoke",
+   "version": "3.0.3",
+   "license": "BSD-2-Clause",
+   "url": "https://docs.pyinvoke.org"
+  },
+  {
+   "name": "ldap3",
+   "version": "2.9.1",
+   "license": "LGPL-3.0",
+   "url": "https://github.com/cannatag/ldap3"
+  },
+  {
+   "name": "multidict",
+   "version": "7.2.1",
+   "license": "Apache-2.0",
+   "url": "https://github.com/aio-libs/multidict"
+  },
+  {
+   "name": "paramiko",
+   "version": "5.1.0",
+   "license": "LGPL-2.1",
+   "url": "https://docs.paramiko.org"
+  },
+  {
+   "name": "propcache",
+   "version": "0.5.4",
+   "license": "Apache-2.0",
+   "url": "https://github.com/aio-libs/propcache"
+  },
+  {
+   "name": "pyasn1",
+   "version": "0.6.1",
+   "license": "BSD-2-Clause",
+   "url": "https://github.com/pyasn1/pyasn1"
+  },
+  {
+   "name": "pycparser",
+   "version": "3.12",
+   "license": "BSD-3-Clause",
+   "url": "https://github.com/eliben/pycparser"
+  },
+  {
+   "name": "PyNaCl",
+   "version": "1.6.2",
+   "license": "Apache-2.0",
+   "url": "https://github.com/pyca/pynacl/"
+  },
+  {
+   "name": "requests",
+   "version": "2.34.2",
+   "license": "Apache-2.0",
+   "url": "https://requests.readthedocs.io"
+  },
+  {
+   "name": "typing_extensions",
+   "version": "4.16.0",
+   "license": "PSF-2.0",
+   "url": "https://github.com/python/typing_extensions/issues"
+  },
+  {
+   "name": "urllib3",
+   "version": "2.8.0",
+   "license": "MIT",
+   "url": "https://github.com/urllib3/urllib3/blob/main/CHANGES.rst"
+  },
+  {
+   "name": "yarl",
+   "version": "1.25.1",
+   "license": "Apache-2.0",
+   "url": "https://github.com/aio-libs/yarl"
+  }
+ ],
+ "other": [
+  {
+   "name": "pip",
+   "version": "bundled with the Python 3.12 venv",
+   "license": "MIT",
+   "url": "https://pip.pypa.io",
+   "note": "Installed into the application venv by python3 -m venv. Not used at run time."
+  },
+  {
+   "name": "Ubuntu 24.04 packages and the Python 3.12 runtime",
+   "version": "see appliance",
+   "license": "various (PSF-2.0 for Python)",
+   "url": "https://ubuntu.com/legal/open-source-licences",
+   "note": "The operating system, Python, tcpdump and the other system packages keep their own licences in /usr/share/doc/<package>/copyright on the appliance."
+  },
+  {
+   "name": "Wireshark (tshark)",
+   "version": "see appliance",
+   "license": "GPL-2.0-or-later",
+   "url": "https://www.wireshark.org",
+   "note": "Separate program run by Lynceus to decode packets. Not linked."
+  },
+  {
+   "name": "xterm.js",
+   "version": "5.5.0",
+   "license": "MIT",
+   "url": "https://github.com/xtermjs/xterm.js",
+   "file": "/static/vendor/xterm/LICENSE"
+  },
+  {
+   "id": "llama.cpp",
+   "name": "llama.cpp (llama-server)",
+   "version": "llama.cpp b12977",
+   "license": "MIT",
+   "requires": [
+    "/opt/lynceus-llm/llama-server"
+   ],
+   "url": "https://github.com/ggml-org/llama.cpp",
+   "file": "/static/vendor/llama.cpp/LICENSE",
+   "when": "Included when the AI runtime is installed",
+   "note": "Separate program that runs the AI model inside the appliance (127.0.0.1 only). Not linked. The AI model is not included; its licence comes with the model pack."
+  },
+  {
+   "id": "qwen-model",
+   "name": "Qwen3.5 9B (GGUF) language model",
+   "version": "from the model pack",
+   "license": "Apache-2.0",
+   "requires": [
+    "/opt/lynceus-llm/llama-server"
+   ],
+   "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+   "when": "Applies when an administrator uploads this model pack",
+   "note": "Recommended model for the AI assistant. Model weights by the Qwen team (Alibaba Cloud), released under the Apache License 2.0 (GGUF conversion unsloth/Qwen3.5-9B-GGUF of Qwen/Qwen3.5-9B; the LICENSE comes with the model pack). Not included in Lynceus."
+  },
+  {
+   "id": "whisper.cpp",
+   "name": "whisper.cpp (whisper-server)",
+   "version": "whisper.cpp b5907",
+   "license": "MIT",
+   "requires": [
+    "/opt/lynceus-voice/whisper-server"
+   ],
+   "url": "https://github.com/ggml-org/whisper.cpp",
+   "file": "/static/vendor/whisper.cpp/LICENSE",
+   "when": "Included when the voice runtime is installed",
+   "note": "Voice input runtime (127.0.0.1 only). Not linked. Whisper speech models are not included; an administrator uploads a voice pack."
+  },
+  {
+   "id": "whisper-model",
+   "name": "OpenAI Whisper speech models (ggml format)",
+   "version": "from the voice pack",
+   "license": "MIT",
+   "requires": [
+    "/opt/lynceus-voice/whisper-server"
+   ],
+   "url": "https://github.com/openai/whisper",
+   "when": "Applies when an administrator uploads a Whisper voice pack",
+   "note": "Model weights by OpenAI, released under the MIT licence; converted to ggml format by the whisper.cpp project. Not included in Lynceus."
+  },
+  {
+   "id": "libgomp",
+   "name": "libgomp (GNU OpenMP runtime library, from Ubuntu libgomp1)",
+   "version": "libgomp1 14.2.0-4ubuntu2~24.04.1 (Ubuntu 24.04)",
+   "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+   "requires": [
+    "/opt/lynceus-llm/llama-server",
+    "/opt/lynceus-voice/whisper-server"
+   ],
+   "url": "https://packages.ubuntu.com/noble/libgomp1",
+   "file": "/static/vendor/libgomp/copyright",
+   "when": "Included when the AI or voice runtime is installed",
+   "note": "Used by llama-server and whisper-server. Unmodified Ubuntu 24.04 build. Licence: GPL-3.0 with the GCC Runtime Library Exception 3.1 (copyright file). When the copy in the Lynceus package is used, /static/vendor/libgomp/SOURCE names the corresponding source (Ubuntu source package gcc-14)."
+  }
+ ],
+ "fonts": [
+  {
+   "name": "Clarity City",
+   "version": "1.000",
+   "license": "OFL-1.1",
+   "url": "https://github.com/vmware/clarity-city",
+   "file": "/static/fonts/LICENSE-ClarityCity.txt"
+  },
+  {
+   "name": "Pretendard",
+   "version": "1.309",
+   "license": "OFL-1.1",
+   "url": "https://github.com/orioncactus/pretendard",
+   "file": "/static/fonts/LICENSE-Pretendard.txt"
+  }
+ ]
+}

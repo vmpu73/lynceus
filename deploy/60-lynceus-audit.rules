@@ -1,0 +1,68 @@
+## Lynceus appliance: OS audit rules (auditd). Installed as /etc/audit/rules.d/60-lynceus.rules by deploy/os-hardening.sh and loaded
+## with augenrules. References: CIS Ubuntu 24.04 section 6.2.3 (L2), DISA STIG Ubuntu auditd rules, NIS audit record requirements.
+## Keys (search with: sudo ausearch -k <key>, summary: sudo aureport -k)
+##   identity  accounts and groups        scope    sudo rules           sshd       SSH server settings
+##   lynceus   Lynceus code, units, rules  lynceus-secret  data encryption key   time-change  clock changes
+##   priv-cmd  sudo / su                  user_emulation  commands run as another user   kernel_modules  module load / unload
+##   logins    login records and pam_faillock state
+## The last line (-e 2) locks the rules until the next reboot: rule changes need a reboot, and nobody (root included) can switch
+## auditing off on a running appliance.
+
+## accounts
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+-w /etc/login.defs -p wa -k identity
+-w /etc/security/pwquality.conf -p wa -k identity
+-w /etc/security/faillock.conf -p wa -k identity
+-w /etc/pam.d -p wa -k identity
+
+## privilege rules
+-w /etc/sudoers -p wa -k scope
+-w /etc/sudoers.d -p wa -k scope
+-w /etc/polkit-1/rules.d -p wa -k scope
+
+## SSH server
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d -p wa -k sshd
+
+## Lynceus code, services and update applier (changed only by install, upgrade and rollback)
+-w /opt/nsx-troubleshooter/app -p wa -k lynceus
+-w /opt/nsx-troubleshooter/static -p wa -k lynceus
+-w /opt/nsx-troubleshooter/venv -p wa -k lynceus
+-w /etc/systemd/system -p wa -k lynceus
+-w /usr/local/sbin -p wa -k lynceus
+-w /usr/local/lib/lynceus-update -p wa -k lynceus
+
+## Lynceus data encryption key (app/store.py, data folder = home of the nts account). Reads are recorded too: the service reads it once
+## at start, any other reader is suspicious. On the first boot the data disk is mounted after auditd loads this rule; the watch follows
+## the disk from the next boot on.
+-w /var/lib/nsx-troubleshooter/secret.key -p rwa -k lynceus-secret
+-w /etc/nsx-troubleshooter/secret.key -p rwa -k lynceus-secret
+
+## time
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time-change
+-a always,exit -F arch=b32 -S adjtimex,settimeofday,clock_settime -k time-change
+-w /etc/localtime -p wa -k time-change
+-w /etc/systemd/timesyncd.conf -p wa -k time-change
+-w /etc/systemd/timesyncd.conf.d -p wa -k time-change
+
+## sudo / su and commands run as another user
+-a always,exit -F path=/usr/bin/sudo -F perm=x -F auid>=1000 -F auid!=unset -k priv-cmd
+-a always,exit -F path=/usr/bin/su -F perm=x -F auid>=1000 -F auid!=unset -k priv-cmd
+-a always,exit -F arch=b64 -C euid!=uid -F auid!=unset -S execve -k user_emulation
+-a always,exit -F arch=b32 -C euid!=uid -F auid!=unset -S execve -k user_emulation
+-w /var/log/sudo.log -p wa -k priv-cmd
+
+## kernel modules
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k kernel_modules
+-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -k kernel_modules
+
+## login records
+-w /var/log/lastlog -p wa -k logins
+-w /var/run/faillock -p wa -k logins
+
+## lock the rules (must stay the last line)
+-e 2

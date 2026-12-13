@@ -1,0 +1,69 @@
+# Voice input runtime of Lynceus: whisper.cpp whisper-server (MIT), loopback only, low priority.
+# Started and stopped by Lynceus (app/voice.py Runtime) through systemctl; the polkit rule
+# deploy/51-lynceus-voice.rules lets the service user nts start and stop this unit only.
+# Not enabled at boot: Lynceus starts it when a user starts recording (voice input on, voice pack installed)
+# and stops it after the idle time set in Settings > Voice input.
+#
+# Isolation (same model as deploy/lynceus-llm.service): whisper-server parses an uploaded model file and audio sent by
+# users (untrusted inputs), so it runs as its own system user lynceus-voice (created by deploy/runtime-setup.sh), not as nts
+# and not as lynceus-llm (a flaw in one runtime must not reach the other runtime's files). It can read only the model
+# folder /var/lib/lynceus-voice-models (owner nts, group lynceus-voice, mode 2750; current.bin is 0640). The Lynceus
+# data folder with app.db and secret.key is not visible at all (InaccessiblePaths).
+# Audio: Lynceus sends each recording in the body of one HTTP request over loopback (127.0.0.1:8082) and keeps it in
+# memory only. whisper-server decodes it in memory; no --convert, no ffmpeg, no temporary files, and the file system is read-only.
+# DynamicUser is not used: the model folder needs a fixed group that nts writes into and lynceus-voice reads from.
+[Unit]
+Description=Lynceus voice input runtime (whisper.cpp whisper-server)
+After=network-online.target nts-firstboot.service
+ConditionPathExists=/var/lib/lynceus-voice-models/current.bin
+[Service]
+User=lynceus-voice
+Group=lynceus-voice
+ExecStart=/opt/lynceus-voice/whisper-server -m /var/lib/lynceus-voice-models/current.bin --host 127.0.0.1 --port 8082 -t 4 -nt -sns -l auto
+WorkingDirectory=/
+UMask=0077
+Nice=10
+CPUWeight=20
+CPUQuota=400%
+IOWeight=20
+MemoryHigh=2G
+MemoryMax=3G
+TasksMax=32
+# File system: everything read-only, home and /tmp private, models read-only, Lynceus data invisible
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/var/lib/lynceus-voice-models
+InaccessiblePaths=-/var/lib/nsx-troubleshooter
+InaccessiblePaths=-/etc/nsx-troubleshooter
+InaccessiblePaths=-/var/lib/lynceus-models
+# Privileges and kernel
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module
+SystemCallErrorNumber=EPERM
+# Network: loopback only
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+[Install]
+WantedBy=multi-user.target

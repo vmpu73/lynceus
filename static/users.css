@@ -1,0 +1,104 @@
+/* Administration › Users (static/users.js). 색은 app.css · theme.css 의 변수만 쓴다(밝은 · 어두운 화면 공통) */
+.uv .uhead{margin-bottom:12px;gap:12px}
+.uv .sumb{margin-bottom:14px}
+.uav{--uc:var(--s0);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;flex:none;font-size:11px;font-weight:700;letter-spacing:.02em;color:#fff;background:var(--uc);user-select:none}
+.uav.big{width:44px;height:44px;font-size:16px}
+:root[data-theme=light] .uav,:root:not([data-theme=dark]) .uav{color:#fff}
+.urole{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 6px;border-radius:3px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.urole svg.i{width:14px;height:14px}
+.urole.r-admin{background:color-mix(in srgb,var(--s6) 16%,transparent);color:var(--fg);border-color:color-mix(in srgb,var(--s6) 45%,transparent)}
+.urole.r-operator{background:color-mix(in srgb,var(--s0) 14%,transparent);color:var(--fg);border-color:color-mix(in srgb,var(--s0) 45%,transparent)}
+.urole.r-viewer{background:var(--soft);color:var(--fg);border-color:var(--line)}
+.urole.r-admin svg{stroke:var(--s6)}.urole.r-operator svg{stroke:var(--s0)}.urole.r-viewer svg{stroke:var(--mut)}
+.ust2{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.usrc{font-size:12px;color:var(--mut);display:inline-flex;align-items:center;gap:4px}
+.usrc.ext{color:var(--ac);font-weight:600}.usrc svg.i{width:14px;height:14px}
+.unm{display:inline-flex;align-items:center;gap:8px;min-width:0}.unm .raw{font-weight:600}
+.ulast,.uapr{display:inline-flex;flex-direction:column;line-height:1.3}
+.uses{display:inline-flex;align-items:center;gap:6px}.uses i{width:8px;height:8px;border-radius:50%;background:var(--mut);display:inline-block}.uses.on i{background:var(--ok)}
+.uses small{margin-left:2px}
+/* 역할 카드 */
+.urc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:12px}
+.urcard{display:flex;flex-direction:column;gap:10px;border-top:3px solid var(--line)}
+.urcard.r-admin{border-top-color:var(--s6)}.urcard.r-operator{border-top-color:var(--s0)}.urcard.r-viewer{border-top-color:var(--mut)}
+.urh{display:flex;gap:12px;align-items:flex-start}.urh h3{margin:0 0 2px;border:0;padding:0;font-size:16px;font-weight:600}.urh .mut{font-size:12.5px}
+.uri{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--soft);flex:none}
+.uri svg.i{width:20px;height:20px}
+.r-admin .uri svg{stroke:var(--s6)}.r-operator .uri svg{stroke:var(--s0)}.r-viewer .uri svg{stroke:var(--mut)}
+.urn{display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:52px;padding:2px 6px}
+.urn b{font-size:22px;font-weight:600;color:var(--fg)}.urn span{font-size:11px;color:var(--mut);text-transform:none}
+.urcard h4{margin:0 0 4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.urcard ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.urcard li{display:flex;gap:6px;align-items:flex-start}.urcard li svg.i{width:13px;height:13px;margin-top:3px;flex:none;stroke:var(--ok)}
+.urcard .urno li>span:first-child{width:13px;text-align:center;flex:none}
+.urc-mini{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}.urc-mini>div{display:flex;gap:10px;align-items:center}
+/* 권한표 */
+.umxd{padding:10px 18px;margin-bottom:14px}.umxd summary{padding:4px 0}
+.umx{width:100%;border-collapse:collapse;font-size:13px}.umx th,.umx td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.umx th.c,.umx td.c{text-align:center;width:150px}.umx td.c span{font-size:15px}
+.umx tbody tr:hover{background:var(--soft)}
+/* 표 + 상세 패널 */
+.uwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px}
+.uwrap.sel{grid-template-columns:minmax(0,1fr) minmax(340px,420px)}
+.uwrap:not(.sel) .uside{display:none}
+.uq{width:280px;max-width:100%}
+.ulst tbody tr{cursor:pointer}
+.ulst tbody tr:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.ulst tbody tr.usel td{background:var(--sel)}
+.uside{position:sticky;top:0;max-height:calc(100vh - 90px);overflow:auto;padding:16px}
+.uhd{display:flex;gap:12px;align-items:center;margin-bottom:6px}.uhd h2{margin:0 0 4px;font-size:18px;border:0}
+.usec{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.usec h3{margin:0 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;border:0;padding:0;color:var(--mut)}
+.ukv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;padding:3px 0;font-size:13px;align-items:baseline}
+.uacts{display:flex;flex-wrap:wrap;gap:6px}.uacts button{display:inline-flex;align-items:center;gap:5px}.uacts svg.i{width:14px;height:14px}
+.uacts button.dng{color:var(--bad)}
+.ulist{display:flex;flex-direction:column}.uli{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.uli:last-child{border-bottom:0}.uli button{display:inline-flex;align-items:center;gap:4px;flex:none}.uli svg.i{width:14px;height:14px}
+.uact .uli{font-size:12.5px}
+.utag{display:inline-block;margin-left:6px;font-size:11px;padding:0 6px;border-radius:3px;background:var(--okb);color:var(--ok);font-weight:600}
+.uempty{text-align:center;padding:30px 10px;color:var(--mut)}.uempty svg.i{width:40px;height:40px;stroke:var(--mut)}.uempty h3{border:0;margin:8px 0 4px;font-size:15px;color:var(--fg)}
+/* 보안 정책 · 외부 인증 */
+.ugrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.upol>.row,.uld>.row{gap:12px;align-items:flex-start;margin-bottom:10px}
+.upol .uri svg,.uld .uri svg{stroke:var(--ac)}
+.upg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.upg .ukv{grid-template-columns:150px minmax(0,1fr)}
+.ugm{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:12.5px}.ugm>div{display:flex;gap:8px;align-items:center;min-width:0}.ugm .raw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uld .bar svg.i{width:15px;height:15px}
+dialog.ldd{width:min(920px,96vw)!important;max-width:96vw!important}
+.ldf textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.ldf input:not([type=checkbox]),.ldf select{max-width:100%}
+.ugmed input{min-width:0}
+.ldout{margin-top:10px}
+.ldsrv{margin:6px 0}.ldst{list-style:none;margin:4px 0 0;padding:0}
+.ldst li{display:grid;grid-template-columns:20px 110px minmax(0,1fr) auto;gap:8px;padding:3px 0;font-size:12.5px;align-items:baseline}
+.ldst li.ok .ldi{color:var(--ok)}.ldst li.bad .ldi{color:var(--bad)}.ldst li.bad b{color:var(--bad)}
+.ldst .raw{overflow-wrap:anywhere}
+.uerr{max-width:640px}
+@media (max-width:1280px){.uwrap.sel{grid-template-columns:minmax(0,1fr)}.uside{position:static;max-height:none}.ugrid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.urc{grid-template-columns:minmax(0,1fr)}.upg{grid-template-columns:minmax(0,1fr)}}
+.ukv>*{justify-self:start;min-width:0}
+.uwrap.sel .ulst th:nth-child(6),.uwrap.sel .ulst td:nth-child(6),.uwrap.sel .ulst th:nth-child(7),.uwrap.sel .ulst td:nth-child(7){display:none}
+.uclose{min-height:28px;padding:0 6px}.uclose svg.i{width:16px;height:16px}
+.ulst>.row .p{margin-left:4px}
+.uv .upol,.uv .uld{transition:box-shadow .3s}.uv .uflash{box-shadow:0 0 0 2px var(--ac)}
+
+/* 그룹(rbac.js): 사용자 아바타와 같은 크기 · 색 규칙, 모양만 둥근 사각형 + 사람 아이콘 */
+.gav{--uc:var(--s0);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;flex:none;background:var(--uc);color:#fff}
+.gav svg{width:16px;height:16px}
+.ugc .gav{width:18px;height:18px;border-radius:5px}.ugc .gav svg{width:11px;height:11px}
+.ugl{display:inline-flex;flex-wrap:wrap;gap:4px}
+.ugc{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 3px;border:1px solid var(--line);border-radius:6px;font-size:12px;white-space:nowrap}
+.ugm{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ugm1{display:inline-flex;align-items:center;gap:5px}.ugm1 .uav{width:22px;height:22px;font-size:9px}
+.mpk{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mpk-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;padding:6px;border:1px solid var(--line);border-radius:6px}
+.mpk-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 3px;border-radius:14px;background:var(--soft)}
+.mpk-chip .uav{width:22px;height:22px;font-size:9px}
+.mpk-x{cursor:pointer;font-size:16px;line-height:1;padding:0 5px;opacity:.65;border-radius:50%}.mpk-x:hover{opacity:1}
+.mpk-q{width:100%}
+.mpk-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.mpk-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer;outline:0}
+.mpk-row:last-child{border-bottom:0}.mpk-row:hover,.mpk-row:focus{background:var(--hov)}
+.mpk-row .uav{width:24px;height:24px;font-size:10px}.mpk-add{font-size:12px;color:var(--ac);opacity:0}.mpk-row:hover .mpk-add,.mpk-row:focus .mpk-add{opacity:1}
+.mpk-none{padding:8px 10px}

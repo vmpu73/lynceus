@@ -1,0 +1,16 @@
+// Lynceus: the service user nts may START the software update applier unit only (Administration › Software Update › Upgrade).
+// Installed to /etc/polkit-1/rules.d/ by deploy/runtime-setup.sh. Nothing else is allowed (not stop, not restart, no other unit).
+// What a start can do (deploy/lynceus-updater reads the request from the nts data folder as untrusted input):
+//   apply, driver-install : only a package signed with the Lynceus release key, re-verified in a root-only spool.
+//   rollback              : only the previous version kept root-owned by an earlier signed update (no input from nts).
+//   driver-remove         : the root-owned installer from a signed release removes the GPU driver (no input from nts).
+//   rootpw                : never sets the password from the request alone. The first start keeps the password root-only and
+//                           shows a confirmation code on the VM console; a second start with that code (seen on the console,
+//                           not readable by nts) sets the password kept in the first start.
+// So starting it cannot run unsigned code or change the OS root password without access to the VM console.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "nts" &&
+        action.lookup("unit") == "lynceus-update.service" && action.lookup("verb") == "start") {
+        return polkit.Result.YES;
+    }
+});
